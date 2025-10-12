@@ -2,29 +2,37 @@ package com.sobuu.ghostpoll
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.sobuu.ghostpoll.theme.AppTypography
+import androidx.compose.ui.unit.dp
 import com.sobuu.ghostpoll.theme.GhostPollTheme
+import com.sobuu.ghostpoll.ui.LoginForm
+import com.sobuu.ghostpoll.ui.LoginLogo
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
 fun LoginScreen() {
     val backgroundColor = MaterialTheme.colorScheme.primary
-    val logoTextColor = MaterialTheme.colorScheme.background
+
+    val separationLogoForm = 48.dp
 
     Box(
         modifier = Modifier.fillMaxSize().background(backgroundColor),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = "Ghostpoll",
-            style = AppTypography().headlineLarge.copy(color = logoTextColor)
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            LoginLogo()
+            Spacer(modifier = Modifier.height(separationLogoForm))
+            LoginForm()
+        }
     }
 }
 
