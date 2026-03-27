@@ -1,0 +1,85 @@
+<resources>
+    <!-- Common -->
+    <string name="back">返回</string>
+    <string name="retry">重试</string>
+    <string name="cancel">取消</string>
+
+    <!-- Login -->
+    <string name="login">登录</string>
+    <string name="username">用户名</string>
+    <string name="password">密码</string>
+    <string name="error_empty_fields">请输入用户名和密码</string>
+    <string name="error_invalid_credentials">用户名或密码错误</string>
+    <string name="error_network">网络错误，请重试</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">退出登录</string>
+    <string name="new_poll">+ 新建问卷</string>
+    <string name="scheduled_polls">计划中的问卷</string>
+    <string name="active_polls">进行中的问卷</string>
+    <string name="finished_polls">已结束的问卷</string>
+    <string name="tab_scheduled">计划中</string>
+    <string name="tab_active">进行中</string>
+    <string name="tab_finished">已结束</string>
+    <string name="no_finished_polls">暂无已结束的问卷</string>
+    <string name="time_finished">已结束</string>
+    <string name="time_starting_now">即将开始</string>
+    <string name="time_starts_in">%1$s后开始</string>
+    <string name="time_left">剩余%1$s</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ 添加语言</string>
+    <string name="schedule">排期</string>
+    <string name="release">发布</string>
+    <string name="title_placeholder">标题</string>
+    <string name="option_placeholder">选项 %1$s</string>
+    <string name="poll_duration">问卷时长</string>
+    <string name="poll_duration_hint">问卷开始后保持开放的时间</string>
+    <string name="answer_style">答题方式</string>
+    <string name="multiple_choice">多选</string>
+    <string name="single_choice">单选</string>
+    <string name="multiple_choice_hint">受访者可以选择多个选项</string>
+    <string name="single_choice_hint">受访者只能选择一个选项</string>
+    <string name="poll_language_hint">此问卷仅展示给设备语言为%1$s的用户</string>
+    <string name="duration_1h">1小时</string>
+    <string name="duration_6h">6小时</string>
+    <string name="duration_1d">1天</string>
+    <string name="duration_3d">3天</string>
+    <string name="duration_1w">1周</string>
+    <string name="error_fill_translation">请至少填写一种语言版本的问题和2个选项。</string>
+    <string name="error_failed_create">创建问卷失败</string>
+    <string name="error_failed_load">加载问卷失败</string>
+
+    <!-- Results -->
+    <string name="poll_results">问卷结果</string>
+    <string name="total_responses">总回答数</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">暂无计划中的问卷</string>
+    <string name="no_active_polls">暂无进行中的问卷</string>
+
+    <!-- Archive -->
+    <string name="archive">归档</string>
+    <string name="archived_polls">已归档的问卷</string>
+    <string name="no_archived_polls">暂无已归档的问卷</string>
+    <string name="per_page">每页</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Settings -->
+    <string name="settings">设置</string>
+    <string name="settings_language">仪表板语言</string>
+
+    <!-- Language names -->
+    <string name="lang_en">英语</string>
+    <string name="lang_es">西班牙语</string>
+    <string name="lang_fr">法语</string>
+    <string name="lang_de">德语</string>
+    <string name="lang_pt">葡萄牙语</string>
+    <string name="lang_it">意大利语</string>
+    <string name="lang_zh">中文（简体）</string>
+    <string name="lang_ja">日语</string>
+    <string name="lang_ko">韩语</string>
+    <string name="lang_ar">阿拉伯语</string>
+    <string name="lang_hi">印地语</string>
+</resources>

@@ -1,0 +1,22 @@
+<svg viewBox="0 0 60 40"
+    xmlns="http://www.w3.org/2000/svg">
+    <rect
+        fill="#006C35"
+        height="40"
+        width="60" />
+    <!-- Simplified crescent -->
+    <circle
+        cx="27"
+        cy="20"
+        fill="#fff"
+        r="9" />
+    <circle
+        cx="30"
+        cy="20"
+        fill="#006C35"
+        r="8" />
+    <!-- Star -->
+    <polygon
+        fill="#fff"
+        points="39,17 39.95,19.93 43,19.93 40.53,21.57 41.48,24.5 39,22.86 36.52,24.5 37.47,21.57 35,19.93 38.05,19.93" />
+</svg>

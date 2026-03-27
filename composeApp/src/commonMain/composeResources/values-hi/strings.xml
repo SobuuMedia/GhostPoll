@@ -1,0 +1,85 @@
+<resources>
+    <!-- Common -->
+    <string name="back">वापस</string>
+    <string name="retry">पुनः प्रयास</string>
+    <string name="cancel">रद्द करें</string>
+
+    <!-- Login -->
+    <string name="login">लॉग इन</string>
+    <string name="username">उपयोगकर्ता नाम</string>
+    <string name="password">पासवर्ड</string>
+    <string name="error_empty_fields">कृपया उपयोगकर्ता नाम और पासवर्ड दर्ज करें</string>
+    <string name="error_invalid_credentials">उपयोगकर्ता नाम या पासवर्ड गलत है</string>
+    <string name="error_network">नेटवर्क त्रुटि, कृपया पुनः प्रयास करें</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">लॉग आउट</string>
+    <string name="new_poll">+ नया सर्वेक्षण</string>
+    <string name="scheduled_polls">निर्धारित सर्वेक्षण</string>
+    <string name="active_polls">सक्रिय सर्वेक्षण</string>
+    <string name="finished_polls">समाप्त सर्वेक्षण</string>
+    <string name="tab_scheduled">निर्धारित</string>
+    <string name="tab_active">सक्रिय</string>
+    <string name="tab_finished">समाप्त</string>
+    <string name="no_finished_polls">कोई समाप्त सर्वेक्षण नहीं है</string>
+    <string name="time_finished">समाप्त</string>
+    <string name="time_starting_now">अभी शुरू हो रहा है</string>
+    <string name="time_starts_in">%1$s में शुरू होगा</string>
+    <string name="time_left">%1$s शेष</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ भाषाएँ जोड़ें</string>
+    <string name="schedule">निर्धारित करें</string>
+    <string name="release">प्रकाशित करें</string>
+    <string name="title_placeholder">शीर्षक</string>
+    <string name="option_placeholder">विकल्प %1$s</string>
+    <string name="poll_duration">सर्वेक्षण अवधि</string>
+    <string name="poll_duration_hint">सर्वेक्षण शुरू होने के बाद कितने समय तक खुला रहेगा</string>
+    <string name="answer_style">उत्तर शैली</string>
+    <string name="multiple_choice">बहुविकल्पीय</string>
+    <string name="single_choice">एकल विकल्प</string>
+    <string name="multiple_choice_hint">उत्तरदाता कई विकल्प चुन सकते हैं</string>
+    <string name="single_choice_hint">उत्तरदाता केवल एक विकल्प चुन सकते हैं</string>
+    <string name="poll_language_hint">यह सर्वेक्षण केवल %1$s भाषा वाले डिवाइस के उपयोगकर्ताओं को दिखाया जाएगा</string>
+    <string name="duration_1h">1 घंटा</string>
+    <string name="duration_6h">6 घंटे</string>
+    <string name="duration_1d">1 दिन</string>
+    <string name="duration_3d">3 दिन</string>
+    <string name="duration_1w">1 सप्ताह</string>
+    <string name="error_fill_translation">कम से कम एक भाषा में प्रश्न और 2 विकल्प भरें।</string>
+    <string name="error_failed_create">सर्वेक्षण बनाने में विफल</string>
+    <string name="error_failed_load">सर्वेक्षण लोड करने में विफल</string>
+
+    <!-- Results -->
+    <string name="poll_results">सर्वेक्षण परिणाम</string>
+    <string name="total_responses">कुल प्रतिक्रियाएँ</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">कोई निर्धारित सर्वेक्षण नहीं है</string>
+    <string name="no_active_polls">कोई सक्रिय सर्वेक्षण नहीं है</string>
+
+    <!-- Archive -->
+    <string name="archive">संग्रहीत करें</string>
+    <string name="archived_polls">संग्रहीत सर्वेक्षण</string>
+    <string name="no_archived_polls">कोई संग्रहीत सर्वेक्षण नहीं</string>
+    <string name="per_page">प्रति पृष्ठ</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Settings -->
+    <string name="settings">सेटिंग्स</string>
+    <string name="settings_language">डैशबोर्ड भाषा</string>
+
+    <!-- Language names -->
+    <string name="lang_en">अंग्रेज़ी</string>
+    <string name="lang_es">स्पेनिश</string>
+    <string name="lang_fr">फ़्रांसीसी</string>
+    <string name="lang_de">जर्मन</string>
+    <string name="lang_pt">पुर्तगाली</string>
+    <string name="lang_it">इतालवी</string>
+    <string name="lang_zh">चीनी (सरलीकृत)</string>
+    <string name="lang_ja">जापानी</string>
+    <string name="lang_ko">कोरियाई</string>
+    <string name="lang_ar">अरबी</string>
+    <string name="lang_hi">हिंदी</string>
+</resources>

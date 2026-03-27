@@ -1,0 +1,388 @@
+package com.sobuu.ghostpoll.features.archive
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.sobuu.ghostpoll.ArchivedEntry
+import com.sobuu.ghostpoll.ui.IconArrowBack
+import com.sobuu.ghostpoll.ui.IconArrowForward
+import ghostpoll.composeapp.generated.resources.Res
+import ghostpoll.composeapp.generated.resources.archived_polls
+import ghostpoll.composeapp.generated.resources.back
+import ghostpoll.composeapp.generated.resources.flag_ar
+import ghostpoll.composeapp.generated.resources.flag_de
+import ghostpoll.composeapp.generated.resources.flag_en
+import ghostpoll.composeapp.generated.resources.flag_es
+import ghostpoll.composeapp.generated.resources.flag_fr
+import ghostpoll.composeapp.generated.resources.flag_hi
+import ghostpoll.composeapp.generated.resources.flag_it
+import ghostpoll.composeapp.generated.resources.flag_ja
+import ghostpoll.composeapp.generated.resources.flag_ko
+import ghostpoll.composeapp.generated.resources.flag_pt
+import ghostpoll.composeapp.generated.resources.flag_zh
+import ghostpoll.composeapp.generated.resources.multiple_choice
+import ghostpoll.composeapp.generated.resources.no_archived_polls
+import ghostpoll.composeapp.generated.resources.page_of
+import ghostpoll.composeapp.generated.resources.per_page
+import ghostpoll.composeapp.generated.resources.single_choice
+import ghostpoll.composeapp.generated.resources.time_finished
+import ghostpoll.composeapp.generated.resources.total_responses
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+
+private val optionColors = listOf(
+    Color(0xFF4ECDC4),
+    Color(0xFFBB6BD9),
+    Color(0xFFC5D86D),
+    Color(0xFFD4956A),
+    Color(0xFF6C9DE8),
+    Color(0xFFFF8C42)
+)
+
+@Composable
+fun ArchiveScreen(viewModel: ArchiveViewModel, onBack: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // ── Top bar ──────────────────────────────────────────────────────────
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.primary)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+            ) {
+                Icon(
+                    imageVector = IconArrowBack,
+                    contentDescription = stringResource(Res.string.back),
+                    tint = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+            Text(
+                text = stringResource(Res.string.archived_polls),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        }
+
+        val entries = viewModel.currentPageEntries
+
+        // ── Content ──────────────────────────────────────────────────────────
+        if (viewModel.entries.isEmpty()) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(Res.string.no_archived_polls),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                items(entries) { entry ->
+                    ArchivedPollCard(entry = entry)
+                }
+            }
+        }
+
+        // ── Pagination bar ────────────────────────────────────────────────────
+        HorizontalDivider()
+        PaginationBar(viewModel = viewModel)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Poll card
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun ArchivedPollCard(entry: ArchivedEntry) {
+    val poll = entry.poll
+    val results = entry.results
+    val translation = poll.translations.firstOrNull()
+    val options = translation?.options ?: emptyList()
+    val maxCount = results.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+    val hasResults = results.isNotEmpty()
+
+    val typeBg = if (poll.multipleChoice) Color(0xFFEDE9FE) else Color(0xFFFFF7ED)
+    val typeText = if (poll.multipleChoice) Color(0xFF5B21B6) else Color(0xFF92400E)
+    val typeLabel =
+        if (poll.multipleChoice) stringResource(Res.string.multiple_choice) else stringResource(Res.string.single_choice)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .padding(24.dp)
+    ) {
+        // Status + type badges
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Badge(
+                text = stringResource(Res.string.time_finished),
+                bg = Color(0xFFF3F4F6),
+                fg = Color(0xFF4B5563)
+            )
+            Badge(text = typeLabel, bg = typeBg, fg = typeText)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = translation?.question ?: "",
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Row(
+            modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            poll.translations.forEach { LanguageChip(it.language) }
+        }
+
+        // Options with result bars — label column fixed to widest text, bars fill the rest
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.width(IntrinsicSize.Max).padding(end = 12.dp)) {
+                options.forEach { option ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(text = option, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                options.forEachIndexed { index, option ->
+                    val count = results[option] ?: 0
+                    val fraction = (count.toFloat() / maxCount).coerceIn(0.05f, 1f)
+                    val color = optionColors[index % optionColors.size]
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(52.dp).padding(vertical = 8.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(if (hasResults) fraction else 0f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(50))
+                                .background(color),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (hasResults && count > 0) {
+                                Text(
+                                    text = "$count",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = Color.White),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (hasResults) {
+            val total = results.values.sum()
+            Text(
+                text = "${stringResource(Res.string.total_responses)}: $total",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Pagination bar
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun PaginationBar(viewModel: ArchiveViewModel) {
+    val pageCount = viewModel.pageCount
+    val currentPage = viewModel.currentPage
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Per-page size selector
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = stringResource(Res.string.per_page),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+            )
+            PAGE_SIZE_OPTIONS.forEach { size ->
+                val selected = size == viewModel.pageSize
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary
+                            else Color.Transparent
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                        .clickable { viewModel.setPageSize(size) }
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "$size",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+        }
+
+        // Page navigation
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            IconButton(
+                onClick = viewModel::previousPage,
+                enabled = currentPage > 0,
+                modifier = Modifier.pointerHoverIcon(
+                    if (currentPage > 0) PointerIcon.Hand else PointerIcon.Default
+                )
+            ) {
+                Icon(
+                    imageVector = IconArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (currentPage > 0) MaterialTheme.colorScheme.onBackground
+                    else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                )
+            }
+            Text(
+                text = stringResource(Res.string.page_of, currentPage + 1, pageCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            IconButton(
+                onClick = viewModel::nextPage,
+                enabled = currentPage < pageCount - 1,
+                modifier = Modifier.pointerHoverIcon(
+                    if (currentPage < pageCount - 1) PointerIcon.Hand else PointerIcon.Default
+                )
+            ) {
+                Icon(
+                    imageVector = IconArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (currentPage < pageCount - 1) MaterialTheme.colorScheme.onBackground
+                    else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun Badge(text: String, bg: Color, fg: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelSmall, color = fg)
+    }
+}
+
+private fun languageFlag(lang: String): DrawableResource = when (lang) {
+    "es" -> Res.drawable.flag_es
+    "fr" -> Res.drawable.flag_fr
+    "de" -> Res.drawable.flag_de
+    "pt" -> Res.drawable.flag_pt
+    "it" -> Res.drawable.flag_it
+    "zh" -> Res.drawable.flag_zh
+    "ja" -> Res.drawable.flag_ja
+    "ko" -> Res.drawable.flag_ko
+    "ar" -> Res.drawable.flag_ar
+    "hi" -> Res.drawable.flag_hi
+    else -> Res.drawable.flag_en
+}
+
+@Composable
+private fun LanguageChip(code: String) {
+    Image(
+        painter = painterResource(languageFlag(code)),
+        contentDescription = code,
+        modifier = Modifier
+            .size(width = 22.dp, height = 15.dp)
+            .clip(RoundedCornerShape(2.dp))
+    )
+}

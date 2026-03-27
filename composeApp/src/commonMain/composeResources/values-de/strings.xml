@@ -1,0 +1,85 @@
+<resources>
+    <!-- Common -->
+    <string name="back">Zurück</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="cancel">Abbrechen</string>
+
+    <!-- Login -->
+    <string name="login">Anmelden</string>
+    <string name="username">Benutzername</string>
+    <string name="password">Passwort</string>
+    <string name="error_empty_fields">Bitte geben Sie Ihren Benutzernamen und Ihr Passwort ein</string>
+    <string name="error_invalid_credentials">Falscher Benutzername oder falsches Passwort</string>
+    <string name="error_network">Netzwerkfehler, bitte versuchen Sie es erneut</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">Abmelden</string>
+    <string name="new_poll">+ Neue Umfrage</string>
+    <string name="scheduled_polls">Geplante Umfragen</string>
+    <string name="active_polls">Aktive Umfragen</string>
+    <string name="finished_polls">Abgeschlossene Umfragen</string>
+    <string name="tab_scheduled">Geplant</string>
+    <string name="tab_active">Aktiv</string>
+    <string name="tab_finished">Abgeschlossen</string>
+    <string name="no_finished_polls">Keine abgeschlossenen Umfragen</string>
+    <string name="time_finished">Abgeschlossen</string>
+    <string name="time_starting_now">Startet jetzt</string>
+    <string name="time_starts_in">Startet in %1$s</string>
+    <string name="time_left">Noch %1$s</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ Sprachen hinzufügen</string>
+    <string name="schedule">Planen</string>
+    <string name="release">Veröffentlichen</string>
+    <string name="title_placeholder">Titel</string>
+    <string name="option_placeholder">Option %1$s</string>
+    <string name="poll_duration">Umfragedauer</string>
+    <string name="poll_duration_hint">Wie lange die Umfrage nach dem Start geöffnet bleibt</string>
+    <string name="answer_style">Antwortart</string>
+    <string name="multiple_choice">Mehrfachauswahl</string>
+    <string name="single_choice">Einzelauswahl</string>
+    <string name="multiple_choice_hint">Teilnehmer können beliebig viele Optionen wählen</string>
+    <string name="single_choice_hint">Teilnehmer wählen genau eine Option</string>
+    <string name="poll_language_hint">Diese Umfrage wird nur für Nutzer mit Geräten in %1$s angezeigt</string>
+    <string name="duration_1h">1 Stunde</string>
+    <string name="duration_6h">6 Stunden</string>
+    <string name="duration_1d">1 Tag</string>
+    <string name="duration_3d">3 Tage</string>
+    <string name="duration_1w">1 Woche</string>
+    <string name="error_fill_translation">Füllen Sie mindestens eine Sprachversion mit einer Frage und 2 Optionen aus.</string>
+    <string name="error_failed_create">Umfrage konnte nicht erstellt werden</string>
+    <string name="error_failed_load">Umfragen konnten nicht geladen werden</string>
+
+    <!-- Results -->
+    <string name="poll_results">Umfrageergebnisse</string>
+    <string name="total_responses">Gesamtantworten</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">Keine geplanten Umfragen</string>
+    <string name="no_active_polls">Keine aktiven Umfragen</string>
+
+    <!-- Archive -->
+    <string name="archive">Archivieren</string>
+    <string name="archived_polls">Archivierte Umfragen</string>
+    <string name="no_archived_polls">Keine archivierten Umfragen</string>
+    <string name="per_page">Pro Seite</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Settings -->
+    <string name="settings">Einstellungen</string>
+    <string name="settings_language">Dashboard-Sprache</string>
+
+    <!-- Language names -->
+    <string name="lang_en">Englisch</string>
+    <string name="lang_es">Spanisch</string>
+    <string name="lang_fr">Französisch</string>
+    <string name="lang_de">Deutsch</string>
+    <string name="lang_pt">Portugiesisch</string>
+    <string name="lang_it">Italienisch</string>
+    <string name="lang_zh">Chinesisch (Vereinfacht)</string>
+    <string name="lang_ja">Japanisch</string>
+    <string name="lang_ko">Koreanisch</string>
+    <string name="lang_ar">Arabisch</string>
+    <string name="lang_hi">Hindi</string>
+</resources>

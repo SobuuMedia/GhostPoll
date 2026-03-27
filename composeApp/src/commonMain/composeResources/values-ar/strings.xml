@@ -1,0 +1,85 @@
+<resources>
+    <!-- Common -->
+    <string name="back">رجوع</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="cancel">إلغاء</string>
+
+    <!-- Login -->
+    <string name="login">تسجيل الدخول</string>
+    <string name="username">اسم المستخدم</string>
+    <string name="password">كلمة المرور</string>
+    <string name="error_empty_fields">الرجاء إدخال اسم المستخدم وكلمة المرور</string>
+    <string name="error_invalid_credentials">اسم المستخدم أو كلمة المرور غير صحيحة</string>
+    <string name="error_network">خطأ في الشبكة، يرجى المحاولة مرة أخرى</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">تسجيل الخروج</string>
+    <string name="new_poll">+ استطلاع جديد</string>
+    <string name="scheduled_polls">الاستطلاعات المجدولة</string>
+    <string name="active_polls">الاستطلاعات النشطة</string>
+    <string name="finished_polls">الاستطلاعات المنتهية</string>
+    <string name="tab_scheduled">مجدولة</string>
+    <string name="tab_active">نشطة</string>
+    <string name="tab_finished">منتهية</string>
+    <string name="no_finished_polls">لا توجد استطلاعات منتهية</string>
+    <string name="time_finished">منتهي</string>
+    <string name="time_starting_now">يبدأ الآن</string>
+    <string name="time_starts_in">يبدأ في %1$s</string>
+    <string name="time_left">%1$s متبقي</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ إضافة لغات</string>
+    <string name="schedule">جدولة</string>
+    <string name="release">نشر</string>
+    <string name="title_placeholder">العنوان</string>
+    <string name="option_placeholder">خيار %1$s</string>
+    <string name="poll_duration">مدة الاستطلاع</string>
+    <string name="poll_duration_hint">المدة التي يبقى فيها الاستطلاع مفتوحاً بعد بدئه</string>
+    <string name="answer_style">نوع الإجابة</string>
+    <string name="multiple_choice">اختيار متعدد</string>
+    <string name="single_choice">اختيار واحد</string>
+    <string name="multiple_choice_hint">يمكن للمشاركين اختيار أي عدد من الخيارات</string>
+    <string name="single_choice_hint">يختار المشاركون خياراً واحداً فقط</string>
+    <string name="poll_language_hint">سيظهر هذا الاستطلاع فقط للمستخدمين الذين تعمل أجهزتهم بـ %1$s</string>
+    <string name="duration_1h">ساعة واحدة</string>
+    <string name="duration_6h">٦ ساعات</string>
+    <string name="duration_1d">يوم واحد</string>
+    <string name="duration_3d">٣ أيام</string>
+    <string name="duration_1w">أسبوع واحد</string>
+    <string name="error_fill_translation">يرجى ملء نسخة لغة واحدة على الأقل بسؤال وخيارين.</string>
+    <string name="error_failed_create">فشل إنشاء الاستطلاع</string>
+    <string name="error_failed_load">فشل تحميل الاستطلاعات</string>
+
+    <!-- Results -->
+    <string name="poll_results">نتائج الاستطلاع</string>
+    <string name="total_responses">إجمالي الردود</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">لا توجد استطلاعات مجدولة</string>
+    <string name="no_active_polls">لا توجد استطلاعات نشطة</string>
+
+    <!-- Archive -->
+    <string name="archive">أرشفة</string>
+    <string name="archived_polls">الاستطلاعات المؤرشفة</string>
+    <string name="no_archived_polls">لا توجد استطلاعات مؤرشفة</string>
+    <string name="per_page">لكل صفحة</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Settings -->
+    <string name="settings">الإعدادات</string>
+    <string name="settings_language">لغة لوحة التحكم</string>
+
+    <!-- Language names -->
+    <string name="lang_en">الإنجليزية</string>
+    <string name="lang_es">الإسبانية</string>
+    <string name="lang_fr">الفرنسية</string>
+    <string name="lang_de">الألمانية</string>
+    <string name="lang_pt">البرتغالية</string>
+    <string name="lang_it">الإيطالية</string>
+    <string name="lang_zh">الصينية (المبسطة)</string>
+    <string name="lang_ja">اليابانية</string>
+    <string name="lang_ko">الكورية</string>
+    <string name="lang_ar">العربية</string>
+    <string name="lang_hi">الهندية</string>
+</resources>

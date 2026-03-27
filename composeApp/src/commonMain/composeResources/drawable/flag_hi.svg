@@ -1,0 +1,183 @@
+<svg viewBox="0 0 60 40"
+    xmlns="http://www.w3.org/2000/svg">
+    <!-- Saffron -->
+    <rect
+        fill="#FF9933"
+        height="13.33"
+        width="60" />
+    <!-- White -->
+    <rect
+        fill="#FFFFFF"
+        height="13.33"
+        width="60"
+        y="13.33" />
+    <!-- Green -->
+    <rect
+        fill="#138808"
+        height="13.33"
+        width="60"
+        y="26.67" />
+    <!-- Ashoka Chakra – outer ring -->
+    <circle
+        cx="30"
+        cy="20"
+        fill="none"
+        r="5.2"
+        stroke="#000080"
+        stroke-width="0.7" />
+    <!-- Center hub -->
+    <circle
+        cx="30"
+        cy="20"
+        fill="#000080"
+        r="0.9" />
+    <!-- 24 spokes (15° apart) -->
+    <g
+        stroke="#000080"
+        stroke-width="0.4">
+        <line
+            transform="rotate(0,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(15,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(30,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(45,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(60,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(75,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(90,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(105,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(120,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(135,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(150,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(165,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(180,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(195,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(210,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(225,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(240,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(255,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(270,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(285,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(300,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(315,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(330,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+        <line
+            transform="rotate(345,30,20)"
+            x1="30"
+            x2="30"
+            y1="21"
+            y2="25.1" />
+    </g>
+</svg>

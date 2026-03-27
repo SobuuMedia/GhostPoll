@@ -1,0 +1,85 @@
+<resources>
+    <!-- Common -->
+    <string name="back">Indietro</string>
+    <string name="retry">Riprova</string>
+    <string name="cancel">Annulla</string>
+
+    <!-- Login -->
+    <string name="login">Accedi</string>
+    <string name="username">Nome utente</string>
+    <string name="password">Password</string>
+    <string name="error_empty_fields">Inserisci nome utente e password</string>
+    <string name="error_invalid_credentials">Nome utente o password errati</string>
+    <string name="error_network">Errore di rete, riprova</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">Esci</string>
+    <string name="new_poll">+ Nuovo sondaggio</string>
+    <string name="scheduled_polls">Sondaggi programmati</string>
+    <string name="active_polls">Sondaggi attivi</string>
+    <string name="finished_polls">Sondaggi terminati</string>
+    <string name="tab_scheduled">Programmati</string>
+    <string name="tab_active">Attivi</string>
+    <string name="tab_finished">Terminati</string>
+    <string name="no_finished_polls">Nessun sondaggio terminato</string>
+    <string name="time_finished">Terminato</string>
+    <string name="time_starting_now">Inizia ora</string>
+    <string name="time_starts_in">Inizia tra %1$s</string>
+    <string name="time_left">%1$s rimanente</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ Aggiungi lingue</string>
+    <string name="schedule">Programma</string>
+    <string name="release">Pubblica</string>
+    <string name="title_placeholder">Titolo</string>
+    <string name="option_placeholder">Opzione %1$s</string>
+    <string name="poll_duration">Durata del sondaggio</string>
+    <string name="poll_duration_hint">Per quanto tempo il sondaggio rimane aperto dopo l\'avvio</string>
+    <string name="answer_style">Tipo di risposta</string>
+    <string name="multiple_choice">Scelta multipla</string>
+    <string name="single_choice">Scelta singola</string>
+    <string name="multiple_choice_hint">I partecipanti possono scegliere qualsiasi numero di opzioni</string>
+    <string name="single_choice_hint">I partecipanti scelgono esattamente un\'opzione</string>
+    <string name="poll_language_hint">Questo sondaggio verrà mostrato solo agli utenti con dispositivi in %1$s</string>
+    <string name="duration_1h">1 ora</string>
+    <string name="duration_6h">6 ore</string>
+    <string name="duration_1d">1 giorno</string>
+    <string name="duration_3d">3 giorni</string>
+    <string name="duration_1w">1 settimana</string>
+    <string name="error_fill_translation">Compila almeno una versione linguistica con una domanda e 2 opzioni.</string>
+    <string name="error_failed_create">Impossibile creare il sondaggio</string>
+    <string name="error_failed_load">Impossibile caricare i sondaggi</string>
+
+    <!-- Results -->
+    <string name="poll_results">Risultati del sondaggio</string>
+    <string name="total_responses">Risposte totali</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">Nessun sondaggio programmato</string>
+    <string name="no_active_polls">Nessun sondaggio attivo</string>
+
+    <!-- Archive -->
+    <string name="archive">Archivia</string>
+    <string name="archived_polls">Sondaggi archiviati</string>
+    <string name="no_archived_polls">Nessun sondaggio archiviato</string>
+    <string name="per_page">Per pagina</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Settings -->
+    <string name="settings">Impostazioni</string>
+    <string name="settings_language">Lingua della dashboard</string>
+
+    <!-- Language names -->
+    <string name="lang_en">Inglese</string>
+    <string name="lang_es">Spagnolo</string>
+    <string name="lang_fr">Francese</string>
+    <string name="lang_de">Tedesco</string>
+    <string name="lang_pt">Portoghese</string>
+    <string name="lang_it">Italiano</string>
+    <string name="lang_zh">Cinese (semplificato)</string>
+    <string name="lang_ja">Giapponese</string>
+    <string name="lang_ko">Coreano</string>
+    <string name="lang_ar">Arabo</string>
+    <string name="lang_hi">Hindi</string>
+</resources>

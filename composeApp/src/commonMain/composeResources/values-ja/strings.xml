@@ -1,0 +1,85 @@
+<resources>
+    <!-- Common -->
+    <string name="back">戻る</string>
+    <string name="retry">再試行</string>
+    <string name="cancel">キャンセル</string>
+
+    <!-- Login -->
+    <string name="login">ログイン</string>
+    <string name="username">ユーザー名</string>
+    <string name="password">パスワード</string>
+    <string name="error_empty_fields">ユーザー名とパスワードを入力してください</string>
+    <string name="error_invalid_credentials">ユーザー名またはパスワードが正しくありません</string>
+    <string name="error_network">ネットワークエラーが発生しました。再試行してください</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">ログアウト</string>
+    <string name="new_poll">+ 新規アンケート</string>
+    <string name="scheduled_polls">予定中のアンケート</string>
+    <string name="active_polls">実施中のアンケート</string>
+    <string name="finished_polls">終了したアンケート</string>
+    <string name="tab_scheduled">予定中</string>
+    <string name="tab_active">実施中</string>
+    <string name="tab_finished">終了</string>
+    <string name="no_finished_polls">終了したアンケートはありません</string>
+    <string name="time_finished">終了</string>
+    <string name="time_starting_now">まもなく開始</string>
+    <string name="time_starts_in">%1$s後に開始</string>
+    <string name="time_left">残り%1$s</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ 言語を追加</string>
+    <string name="schedule">予約</string>
+    <string name="release">公開</string>
+    <string name="title_placeholder">タイトル</string>
+    <string name="option_placeholder">選択肢 %1$s</string>
+    <string name="poll_duration">アンケートの期間</string>
+    <string name="poll_duration_hint">開始後にアンケートが開いている期間</string>
+    <string name="answer_style">回答形式</string>
+    <string name="multiple_choice">複数選択</string>
+    <string name="single_choice">単一選択</string>
+    <string name="multiple_choice_hint">回答者は複数の選択肢を選べます</string>
+    <string name="single_choice_hint">回答者はひとつの選択肢のみ選択します</string>
+    <string name="poll_language_hint">このアンケートは%1$sのデバイスを使用するユーザーのみに表示されます</string>
+    <string name="duration_1h">1時間</string>
+    <string name="duration_6h">6時間</string>
+    <string name="duration_1d">1日</string>
+    <string name="duration_3d">3日</string>
+    <string name="duration_1w">1週間</string>
+    <string name="error_fill_translation">少なくとも1つの言語バージョンに質問と2つの選択肢を入力してください。</string>
+    <string name="error_failed_create">アンケートの作成に失敗しました</string>
+    <string name="error_failed_load">アンケートの読み込みに失敗しました</string>
+
+    <!-- Results -->
+    <string name="poll_results">アンケート結果</string>
+    <string name="total_responses">総回答数</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">予定中のアンケートはありません</string>
+    <string name="no_active_polls">実施中のアンケートはありません</string>
+
+    <!-- Archive -->
+    <string name="archive">アーカイブ</string>
+    <string name="archived_polls">アーカイブ済みアンケート</string>
+    <string name="no_archived_polls">アーカイブはありません</string>
+    <string name="per_page">件/ページ</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Settings -->
+    <string name="settings">設定</string>
+    <string name="settings_language">ダッシュボードの言語</string>
+
+    <!-- Language names -->
+    <string name="lang_en">英語</string>
+    <string name="lang_es">スペイン語</string>
+    <string name="lang_fr">フランス語</string>
+    <string name="lang_de">ドイツ語</string>
+    <string name="lang_pt">ポルトガル語</string>
+    <string name="lang_it">イタリア語</string>
+    <string name="lang_zh">中国語（簡体字）</string>
+    <string name="lang_ja">日本語</string>
+    <string name="lang_ko">韓国語</string>
+    <string name="lang_ar">アラビア語</string>
+    <string name="lang_hi">ヒンディー語</string>
+</resources>
