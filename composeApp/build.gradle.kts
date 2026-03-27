@@ -58,15 +58,23 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(projects.shared)
             implementation(libs.ktor.client.core)
+            implementation(libs.kotlinx.datetime)
+            implementation(libs.navigation)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.kotlinx.datetime)
         }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutinesSwing)
+            implementation(libs.ktor.client.cio)
+        }
+        jsMain.dependencies {
+            implementation(libs.ktor.client.js)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
@@ -109,6 +117,16 @@ android {
 
 dependencies {
     debugImplementation(compose.uiTooling)
+}
+
+// Pin kotlinx-datetime to 0.6.1 so runtime matches compile-time API.
+// Compose 1.9.x pulls in 0.7.x which removed Clock.System; force 0.6.1
+// until the project migrates to the new Instant.now() API.
+configurations.all {
+    resolutionStrategy.force(
+        "org.jetbrains.kotlinx:kotlinx-datetime:0.6.1",
+        "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.6.1"
+    )
 }
 
 compose.desktop {

@@ -1,62 +1,353 @@
 package com.sobuu.ghostpoll
 
 import com.sobuu.ghostpoll.db.DatabaseFactory
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.cors.routing.CORS
+import io.ktor.server.plugins.defaultheaders.DefaultHeaders
+import io.ktor.server.plugins.ratelimit.RateLimit
+import io.ktor.server.plugins.ratelimit.RateLimitName
+import io.ktor.server.plugins.ratelimit.rateLimit
+import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
-import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.serialization.Serializable
+import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
 
+// ---------------------------------------------------------------------------
+// Data models
+// ---------------------------------------------------------------------------
+
+/** A single language variant of a poll question and its answer options. */
 @Serializable
-data class Poll(val id: String, val question: String, val options: List<String>)
-
-@Serializable
-data class PollResponse(val pollId: String, val answer: String)
-
-@Serializable
-data class CreatePollRequest(val question: String, val options: List<String>)
-
-val fakePolls = listOf(
-    Poll("1", "What is your favorite color?", listOf("Red", "Blue", "Green"))
+data class PollTranslation(
+    /** IETF language tag (e.g. "en", "es"). Must be one of [ALLOWED_LANGUAGES]. */
+    val language: String,
+    /** The poll question, 1–500 characters. */
+    val question: String,
+    /** Answer options, between 2 and 10 items, each 1–200 characters. */
+    val options: List<String>
 )
 
+/** Full poll object returned by the API. */
+@Serializable
+data class Poll(
+    val id: String,
+    val translations: List<PollTranslation>,
+    /** Duration of the active period in hours (1–168). */
+    val duration: Int,
+    /** Unix epoch milliseconds when the poll becomes active. */
+    val scheduledAt: Long,
+    /** Unix epoch milliseconds when the poll expires (scheduledAt + duration * 3 600 000). */
+    val expiresAt: Long,
+    /** "scheduled" | "active" | "finished" */
+    val status: String,
+    /** Whether respondents can select multiple answers. */
+    val multipleChoice: Boolean = true
+)
+
+/** Payload for submitting a vote. */
+@Serializable
+data class PollResponse(
+    val pollId: String,
+    /** The exact text of the chosen option. */
+    val answer: String,
+    /** Language of the respondent's device. Defaults to "en". */
+    val language: String = "en"
+)
+
+/** Payload for creating a new poll. */
+@Serializable
+data class CreatePollRequest(
+    val translations: List<PollTranslation>,
+    /** Duration in hours (1–168). Defaults to 24. */
+    val duration: Int = 24,
+    /** Unix epoch milliseconds for poll start time. */
+    val scheduledAt: Long,
+    /** Whether respondents can select multiple answers. Defaults to true. */
+    val multipleChoice: Boolean = true
+)
+
+/** Login credentials. */
+@Serializable
+data class LoginRequest(val username: String, val password: String)
+
+/** Successful login response. */
+@Serializable
+data class LoginResponse(val token: String)
+
+/** Aggregated vote counts for a poll. */
+@Serializable
+data class PollResults(val pollId: String, val results: Map<String, Int>)
+
+/** Standard error envelope. */
+@Serializable
+data class ErrorResponse(val error: String)
+
+// ---------------------------------------------------------------------------
+// Session management
+// ---------------------------------------------------------------------------
+
+/**
+ * In-memory session record.
+ *
+ * Tokens expire after [TOKEN_TTL_MS] milliseconds. All access is
+ * synchronised on [sessions] to prevent data races under concurrent requests.
+ */
+private data class Session(val token: String, val expiresAt: Long)
+
+private val sessions = mutableListOf<Session>()
+
+/** Session time-to-live: 8 hours. */
+private const val TOKEN_TTL_MS = 8L * 60 * 60 * 1_000
+
+/** Languages accepted by the API. */
+val ALLOWED_LANGUAGES = setOf("en", "es", "fr", "de", "pt", "it", "zh", "ja", "ko", "ar")
+
+/** Extracts the raw token from a "Bearer <token>" Authorization header value. */
+internal fun bearerToken(authHeader: String?): String? =
+    authHeader?.removePrefix("Bearer ")?.trim()?.takeIf { it.isNotEmpty() }
+
+/**
+ * Returns `true` if [token] exists in the session store and has not expired.
+ * Expired sessions are pruned as a side-effect of this call.
+ */
+internal fun isValidToken(token: String?): Boolean {
+    if (token == null) return false
+    val now = System.currentTimeMillis()
+    synchronized(sessions) {
+        sessions.removeAll { it.expiresAt < now }
+        return sessions.any { it.token == token }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Entry point
+// ---------------------------------------------------------------------------
+
 fun main() {
+    val adminUser = System.getenv("ADMIN_USERNAME")
+    val adminPass = System.getenv("ADMIN_PASSWORD")
+    if (adminUser == null || adminPass == null) {
+        System.err.println(
+            "[WARN] ADMIN_USERNAME or ADMIN_PASSWORD environment variable is not set. " +
+                    "Falling back to insecure defaults. " +
+                    "Set both variables before any production deployment."
+        )
+    }
     DatabaseFactory.init()
-    embeddedServer(Netty, port = 8080, host = "0.0.0.0") {
-        install(ContentNegotiation) { json() }
-        routing {
-            get("/polls") {
-                call.respond(PollRepo.getAll())
-            }
-
-            post("/polls/{id}/responses") {
-                val response = call.receive<PollResponse>()
-                PollRepo.saveResponse(response)
-                call.respond(mapOf("status" to "ok"))
-            }
-
-            post("/admin/polls") {
-                val request = call.receive<CreatePollRequest>()
-                val created = PollRepo.create(request.question, request.options)
-                call.respond(created)
-            }
-        }
+    embeddedServer(Netty, port = 8081, host = "0.0.0.0") {
+        configureServer()
     }.start(wait = true)
 }
 
+// ---------------------------------------------------------------------------
+// Application module — separated so testApplication can install it directly
+// ---------------------------------------------------------------------------
 
-fun Application.module() {
-    routing {
-        get("/") {
-            call.respondText("Ktor: ${Greeting().greet()}")
+/**
+ * Configures and mounts all Ktor plugins and routes.
+ *
+ * Separated from [main] so that [testApplication] can install this module
+ * against a test engine without starting a real Netty server.
+ */
+fun Application.configureServer() {
+    // --- Serialisation ---
+    install(ContentNegotiation) { json() }
+
+    // --- Security headers sent on every response ---
+    install(DefaultHeaders) {
+        header("X-Content-Type-Options", "nosniff")
+        header("X-Frame-Options", "DENY")
+        header("X-XSS-Protection", "1; mode=block")
+        header("Referrer-Policy", "strict-origin-when-cross-origin")
+        header("Cache-Control", "no-store")
+    }
+
+    // --- CORS — restrict to a specific origin in production via ALLOWED_ORIGIN env var ---
+    install(CORS) {
+        val allowedOrigin = System.getenv("ALLOWED_ORIGIN")
+        if (allowedOrigin != null) {
+            allowHost(allowedOrigin, schemes = listOf("https"))
+        } else {
+            anyHost() // Development fallback
+        }
+        allowHeader(HttpHeaders.ContentType)
+        allowHeader(HttpHeaders.Authorization)
+        allowMethod(HttpMethod.Get)
+        allowMethod(HttpMethod.Post)
+        allowMethod(HttpMethod.Delete)
+    }
+
+    // --- Structured error responses for unhandled exceptions ---
+    install(StatusPages) {
+        exception<Throwable> { call, cause ->
+            call.application.environment.log.error("Unhandled exception", cause)
+            call.respond(HttpStatusCode.InternalServerError, ErrorResponse("Internal server error"))
         }
     }
+
+    // --- Rate limiting ---
+    install(RateLimit) {
+        // Max 10 login attempts per minute (brute-force protection)
+        register(RateLimitName("login")) {
+            rateLimiter(limit = 10, refillPeriod = 1.minutes)
+        }
+        // Max 30 response submissions per minute per client
+        register(RateLimitName("responses")) {
+            rateLimiter(limit = 30, refillPeriod = 1.minutes)
+        }
+    }
+
+    routing {
+        // --- Health check (used by load balancers / Docker HEALTHCHECK) ---
+        get("/health") {
+            call.respond(mapOf("status" to "ok"))
+        }
+
+        // --- Authentication ---
+        rateLimit(RateLimitName("login")) {
+            post("/auth/login") {
+                val req = call.receive<LoginRequest>()
+                if (req.username.isBlank() || req.password.isBlank()) {
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorResponse("Username and password are required")
+                    )
+                    return@post
+                }
+                val adminUser = System.getenv("ADMIN_USERNAME") ?: "admin"
+                val adminPass = System.getenv("ADMIN_PASSWORD") ?: "ghostpoll"
+                if (req.username == adminUser && req.password == adminPass) {
+                    val token = UUID.randomUUID().toString()
+                    synchronized(sessions) {
+                        sessions.add(Session(token, System.currentTimeMillis() + TOKEN_TTL_MS))
+                    }
+                    call.respond(LoginResponse(token))
+                } else {
+                    call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Invalid credentials"))
+                }
+            }
+        }
+
+        // --- Public poll endpoints ---
+        get("/polls") {
+            val lang = call.request.queryParameters["lang"]
+            if (lang != null && lang !in ALLOWED_LANGUAGES) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Unsupported language: $lang")
+                )
+                return@get
+            }
+            call.respond(PollRepo.getAll(lang))
+        }
+
+        rateLimit(RateLimitName("responses")) {
+            post("/polls/{id}/responses") {
+                val pollId = call.parameters["id"]
+                    ?: return@post call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorResponse("Missing poll id")
+                    )
+                val response = call.receive<PollResponse>()
+                validatePollResponse(response)?.let { msg ->
+                    call.respond(HttpStatusCode.BadRequest, ErrorResponse(msg))
+                    return@post
+                }
+                PollRepo.saveResponse(response.copy(pollId = pollId))
+                call.respond(mapOf("status" to "ok"))
+            }
+        }
+
+        // --- Admin routes — token validated inline ---
+        get("/admin/polls") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!isValidToken(token)) return@get call.respond(
+                HttpStatusCode.Unauthorized,
+                ErrorResponse("Unauthorized")
+            )
+            call.respond(PollRepo.getAll(null))
+        }
+
+        post("/admin/polls") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!isValidToken(token)) return@post call.respond(
+                HttpStatusCode.Unauthorized,
+                ErrorResponse("Unauthorized")
+            )
+            val request = call.receive<CreatePollRequest>()
+            validateCreatePollRequest(request)?.let { msg ->
+                call.respond(HttpStatusCode.BadRequest, ErrorResponse(msg))
+                return@post
+            }
+            call.respond(PollRepo.create(request))
+        }
+
+        get("/admin/polls/{id}/results") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!isValidToken(token)) return@get call.respond(
+                HttpStatusCode.Unauthorized,
+                ErrorResponse("Unauthorized")
+            )
+            val pollId = call.parameters["id"]
+                ?: return@get call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Missing poll id")
+                )
+            call.respond(PollRepo.getResults(pollId).let { PollResults(pollId, it) })
+        }
+    }
+}
+
+/** No-op module kept for backwards compatibility with test scaffolding. */
+fun Application.module() {}
+
+// ---------------------------------------------------------------------------
+// Validation
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates a [CreatePollRequest].
+ *
+ * @return A human-readable error message, or `null` if the request is valid.
+ */
+fun validateCreatePollRequest(request: CreatePollRequest): String? {
+    if (request.translations.isEmpty()) return "At least one translation is required"
+    if (request.duration !in 1..168) return "Duration must be between 1 and 168 hours"
+    for (t in request.translations) {
+        if (t.language !in ALLOWED_LANGUAGES) return "Unsupported language: ${t.language}"
+        if (t.question.isBlank()) return "Question cannot be empty"
+        if (t.question.length > 500) return "Question must be at most 500 characters"
+        if (t.options.size < 2) return "At least 2 options are required"
+        if (t.options.size > 10) return "At most 10 options are allowed"
+        for (opt in t.options) {
+            if (opt.isBlank()) return "Option text cannot be empty"
+            if (opt.length > 200) return "Option must be at most 200 characters"
+        }
+    }
+    return null
+}
+
+/**
+ * Validates a [PollResponse] (vote submission).
+ *
+ * @return A human-readable error message, or `null` if the response is valid.
+ */
+fun validatePollResponse(response: PollResponse): String? {
+    if (response.answer.isBlank()) return "Answer cannot be empty"
+    if (response.answer.length > 200) return "Answer must be at most 200 characters"
+    if (response.language !in ALLOWED_LANGUAGES) return "Unsupported language: ${response.language}"
+    return null
 }

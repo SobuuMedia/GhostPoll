@@ -2,14 +2,13 @@ package com.sobuu.ghostpoll
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
-import com.sobuu.ghostpoll.theme.GhostPollTheme
+import androidx.navigation.ExperimentalBrowserHistoryApi
+import androidx.navigation.bindToBrowserNavigation
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalBrowserHistoryApi::class)
 fun main() {
+    PollClient.initDefault()
     ComposeViewport {
-        //App()
-        GhostPollTheme {
-            LoginScreen()
-        }
+        App(onNavHostReady = { it.bindToBrowserNavigation() })
     }
 }

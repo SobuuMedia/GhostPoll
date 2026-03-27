@@ -1,0 +1,11 @@
+sealed class Screen(val route: String) {
+    object Login : Screen("login")
+    object Home : Screen("home")
+    object CreatePoll : Screen("create_poll")
+    object PollResults : Screen("poll_results/{pollId}") {
+        fun routeWith(pollId: String) = "poll_results/$pollId"
+    }
+
+    object Settings : Screen("settings")
+    object Archive : Screen("archive")
+}

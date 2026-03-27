@@ -5,7 +5,36 @@
     <meta content="width=device-width, initial-scale=1.0" name="viewport">
     <title>GhostPoll</title>
     <link href="styles.css" rel="stylesheet" type="text/css">
-    <script src="composeApp.js" type="application/javascript"></script>
+    <!-- Noto Sans: fallback fonts covering CJK (zh, ja, ko), Arabic, and Devanagari scripts.
+         composeApp.js is loaded only after all fonts are in the browser font cache so that
+         Skiko (the canvas renderer) can resolve fallback glyphs for those scripts. -->
+    <link href="https://fonts.googleapis.com" rel="preconnect">
+    <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=Noto+Sans+Arabic:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&display=swap"
+          rel="stylesheet">
+    <script>
+        // Force every declared @font-face into the browser font cache, then start the app.
+        // Skiko reads document.fonts when resolving glyph fallbacks; if fonts haven't been
+        // downloaded yet, unknown-script characters render as squares (tofu).
+        function loadApp() {
+            var s = document.createElement('script');
+            s.type = 'application/javascript';
+            s.src = 'composeApp.js';
+            document.head.appendChild(s);
+        }
+        var specs = [
+            '400 1em "Noto Sans SC"',
+            '700 1em "Noto Sans SC"',
+            '400 1em "Noto Sans JP"',
+            '700 1em "Noto Sans JP"',
+            '400 1em "Noto Sans KR"',
+            '400 1em "Noto Sans Arabic"',
+            '400 1em "Noto Sans Devanagari"',
+        ];
+        Promise.all(specs.map(function(s) { return document.fonts.load(s); }))
+            .then(loadApp)
+            .catch(loadApp); // start the app even if a font fails to download
+    </script>
 </head>
 <body>
 </body>

@@ -17,11 +17,12 @@ val LightColorScheme = lightColorScheme(
 
 @Composable
 fun GhostPollTheme(
+    locale: String = "en",
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
         colorScheme = LightColorScheme,
-        typography = AppTypography(),
+        typography = AppTypography(locale = locale),
         content = content
     )
 }

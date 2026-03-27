@@ -2,17 +2,54 @@ package com.sobuu.ghostpoll.db
 
 import org.jetbrains.exposed.sql.Table
 
+/** Core poll record: identity, duration, and schedule. */
 object Polls : Table() {
+    /** UUID primary key. */
     val id = varchar("id", 36)
-    val question = text("question")
-    val options = text("options_json") // store as JSON
+
+    /** Active duration in hours (1–168). */
+    val duration = integer("duration").default(24)
+
+    /** Unix epoch milliseconds when the poll transitions from scheduled → active. */
+    val scheduledAt = long("scheduled_at")
+
+    /** Whether respondents can select multiple answers. */
+    val multipleChoice = bool("multiple_choice").default(true)
     override val primaryKey = PrimaryKey(id)
 }
 
+/** Per-language content for a poll (one row per language per poll). */
+object PollTranslations : Table("poll_translations") {
+    val id = integer("id").autoIncrement()
+
+    /** FK → [Polls.id]. */
+    val pollId = varchar("poll_id", 36).references(Polls.id)
+
+    /** IETF language tag, e.g. "en", "es". */
+    val language = varchar("language", 10)
+
+    /** The question text. */
+    val question = text("question")
+
+    /** JSON-encoded list of option strings. */
+    val options = text("options_json")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** Individual vote submissions. */
 object Responses : Table() {
     val id = integer("id").autoIncrement()
+
+    /** FK → [Polls.id]. */
     val pollId = varchar("poll_id", 36).references(Polls.id)
+
+    /** The exact text of the chosen option. */
     val answer = text("answer")
+
+    /** IETF language tag of the respondent's device. */
+    val language = varchar("language", 10).default("en")
+
+    /** Unix epoch milliseconds of submission. */
     val timestamp = long("timestamp")
     override val primaryKey = PrimaryKey(id)
 }

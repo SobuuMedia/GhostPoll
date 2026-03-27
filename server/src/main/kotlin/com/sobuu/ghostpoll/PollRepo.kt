@@ -1,5 +1,6 @@
 package com.sobuu.ghostpoll
 
+import com.sobuu.ghostpoll.db.PollTranslations
 import com.sobuu.ghostpoll.db.Polls
 import com.sobuu.ghostpoll.db.Responses
 import kotlinx.serialization.json.Json
@@ -8,32 +9,140 @@ import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.util.UUID
 
+/**
+ * Data-access layer for polls, translations, and vote responses.
+ *
+ * All database operations are executed inside Exposed [transaction] blocks
+ * to ensure consistency. The computed [Poll.status] and [Poll.expiresAt]
+ * fields are derived on read so they are always current.
+ */
 object PollRepo {
-    fun getAll(): List<Poll> = transaction {
-        Polls.selectAll().map {
-            Poll(
-                id = it[Polls.id],
-                question = it[Polls.question],
-                options = Json.decodeFromString(it[Polls.options])
+
+    /**
+     * Derives the immutable expiry time and the current status from stored fields.
+     *
+     * Status rules:
+     * - `"scheduled"` — current time is before [scheduledAt]
+     * - `"active"`    — current time is between [scheduledAt] and `expiresAt`
+     * - `"finished"`  — current time is past `expiresAt`
+     */
+    private fun buildPoll(
+        id: String,
+        duration: Int,
+        scheduledAt: Long,
+        translations: List<PollTranslation>,
+        multipleChoice: Boolean
+    ): Poll {
+        val expiresAt = scheduledAt + duration * 3_600_000L
+        val now = System.currentTimeMillis()
+        val status = when {
+            now < scheduledAt -> "scheduled"
+            now < expiresAt -> "active"
+            else -> "finished"
+        }
+        return Poll(id, translations, duration, scheduledAt, expiresAt, status, multipleChoice)
+    }
+
+    /**
+     * Returns all polls, optionally filtered to a single language.
+     *
+     * When [language] is non-null, only translations matching that language
+     * are included in the result. Polls with no matching translation still
+     * appear in the list but with an empty [Poll.translations] list.
+     *
+     * @param language IETF language tag to filter by, or `null` for all languages.
+     */
+    fun getAll(language: String? = null): List<Poll> = transaction {
+        val pollRows = Polls.selectAll().toList()
+        pollRows.mapNotNull { pollRow ->
+            val id = pollRow[Polls.id]
+            val translationRows = PollTranslations
+                .selectAll()
+                .where { PollTranslations.pollId eq id }
+                .toList()
+                .let { rows ->
+                    if (language != null) rows.filter { it[PollTranslations.language] == language }
+                    else rows
+                }
+            // When filtering by language, exclude polls with no matching translation
+            if (language != null && translationRows.isEmpty()) return@mapNotNull null
+            val translations = translationRows.map {
+                PollTranslation(
+                    language = it[PollTranslations.language],
+                    question = it[PollTranslations.question],
+                    options = Json.decodeFromString(it[PollTranslations.options])
+                )
+            }
+            buildPoll(
+                id = id,
+                duration = pollRow[Polls.duration],
+                scheduledAt = pollRow[Polls.scheduledAt],
+                translations = translations,
+                multipleChoice = pollRow[Polls.multipleChoice]
             )
         }
     }
 
-    fun create(question: String, options: List<String>): Poll = transaction {
+    /**
+     * Persists a new poll and all its language translations.
+     *
+     * The [request] must have already been validated via
+     * [validateCreatePollRequest] before calling this function.
+     *
+     * @return The fully constructed [Poll] including the generated ID.
+     */
+    fun create(request: CreatePollRequest): Poll = transaction {
         val id = UUID.randomUUID().toString()
         Polls.insert {
             it[Polls.id] = id
-            it[Polls.question] = question
-            it[Polls.options] = Json.encodeToString(options)
+            it[Polls.duration] = request.duration
+            it[Polls.scheduledAt] = request.scheduledAt
+            it[Polls.multipleChoice] = request.multipleChoice
         }
-        Poll(id, question, options)
+        request.translations.forEach { translation ->
+            PollTranslations.insert {
+                it[pollId] = id
+                it[language] = translation.language
+                it[question] = translation.question
+                it[options] = Json.encodeToString(translation.options)
+            }
+        }
+        buildPoll(
+            id,
+            request.duration,
+            request.scheduledAt,
+            request.translations,
+            request.multipleChoice
+        )
     }
 
+    /**
+     * Records a single vote for a poll.
+     *
+     * Duplicate votes from the same respondent are not deduplicated at the
+     * data layer; rate limiting at the API layer is the primary guard.
+     */
     fun saveResponse(response: PollResponse) = transaction {
         Responses.insert {
             it[pollId] = response.pollId
             it[answer] = response.answer
+            it[language] = response.language
             it[timestamp] = System.currentTimeMillis()
         }
+    }
+
+    /**
+     * Returns the aggregated vote counts for a poll keyed by option text.
+     *
+     * Example: `{"Option A" to 12, "Option B" to 7}`.
+     * Returns an empty map if no responses have been submitted yet.
+     *
+     * @param pollId The UUID of the poll to aggregate.
+     */
+    fun getResults(pollId: String): Map<String, Int> = transaction {
+        Responses.selectAll()
+            .where { Responses.pollId eq pollId }
+            .groupBy { it[Responses.answer] }
+            .mapValues { it.value.size }
     }
 }

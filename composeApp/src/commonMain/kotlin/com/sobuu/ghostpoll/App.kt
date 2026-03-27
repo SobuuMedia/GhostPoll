@@ -1,80 +1,102 @@
 package com.sobuu.ghostpoll
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeContentPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
+import Screen
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import androidx.navigation.NavController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.sobuu.ghostpoll.features.archive.ArchiveScreen
+import com.sobuu.ghostpoll.features.archive.ArchiveViewModel
+import com.sobuu.ghostpoll.features.createpoll.CreatePollScreen
+import com.sobuu.ghostpoll.features.createpoll.CreatePollViewModel
+import com.sobuu.ghostpoll.features.home.HomeScreen
+import com.sobuu.ghostpoll.features.home.HomeViewModel
+import com.sobuu.ghostpoll.features.login.LoginScreen
+import com.sobuu.ghostpoll.features.login.LoginViewModel
+import com.sobuu.ghostpoll.features.settings.SettingsScreen
+import com.sobuu.ghostpoll.features.settings.SettingsViewModel
+import com.sobuu.ghostpoll.theme.GhostPollTheme
+import org.jetbrains.compose.resources.LanguageQualifier
+import org.jetbrains.compose.resources.LocalResourceEnvironment
+import org.jetbrains.compose.resources.ResourceEnvironment
+import org.jetbrains.compose.resources.rememberResourceEnvironment
 
 @Composable
-@Preview
-fun App() {
-    MaterialTheme {
-        var showContent by remember { mutableStateOf(false) }
-        Column(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .safeContentPadding()
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Button(onClick = { showContent = !showContent }) {
-                Text("Add new poll!")
-            }
-            AnimatedVisibility(showContent) {
-                val greeting = remember { Greeting().greet() }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    TextField(
-                        value = "",
-                        onValueChange = {},
-                    )
-                    TextField(
-                        value = "",
-                        onValueChange = {},
-                    )
-                    TextField(
-                        value = "",
-                        onValueChange = {},
-                    )
-                    TextField(
-                        value = "",
-                        onValueChange = {},
-                    )
+fun App(
+    onNavHostReady: suspend (NavController) -> Unit = {}
+) {
+    val settingsViewModel = remember { SettingsViewModel() }
 
-                    Row {
-                        Button(
-                            onClick = {}
-                        ) {
-                            Text("Save as draft")
-                        }
-                        Button(
-                            onClick = {}
-                        ) {
-                            Text("Release")
-                        }
-                        Button(
-                            onClick = {}
-                        ) {
-                            Text("Schedule")
-                        }
-                    }
+    val baseEnv = rememberResourceEnvironment()
+    CompositionLocalProvider(
+        LocalResourceEnvironment provides ResourceEnvironment(
+            language = LanguageQualifier(settingsViewModel.locale),
+            region = baseEnv.region,
+            theme = baseEnv.theme,
+            density = baseEnv.density
+        )
+    ) {
+        GhostPollTheme(locale = settingsViewModel.locale) {
+            val navController = rememberNavController()
+            val loginViewModel = remember { LoginViewModel() }
+
+            LaunchedEffect(Unit) {
+                onNavHostReady(navController)
+            }
+
+            LaunchedEffect(loginViewModel.state.loggedIn) {
+                if (loginViewModel.state.loggedIn) {
+                    navController.navigate(Screen.Home.route) { popUpTo(0) }
+                } else {
+                    navController.navigate(Screen.Login.route) { popUpTo(0) }
+                }
+            }
+
+            NavHost(navController = navController, startDestination = Screen.Login.route) {
+                composable(Screen.Login.route) {
+                    LoginScreen(
+                        viewModel = loginViewModel,
+                        onSettings = { navController.navigate(Screen.Settings.route) }
+                    )
+                }
+                composable(Screen.Home.route) {
+                    val homeViewModel = remember { HomeViewModel() }
+                    HomeScreen(
+                        viewModel = homeViewModel,
+                        onCreatePoll = { navController.navigate(Screen.CreatePoll.route) },
+                        onViewResults = {},
+                        onLogout = {
+                            loginViewModel.logout()
+                            navController.navigate(Screen.Login.route) { popUpTo(0) }
+                        },
+                        onSettings = { navController.navigate(Screen.Settings.route) },
+                        onViewArchive = { navController.navigate(Screen.Archive.route) }
+                    )
+                }
+                composable(Screen.CreatePoll.route) {
+                    val createPollViewModel = remember { CreatePollViewModel() }
+                    CreatePollScreen(
+                        viewModel = createPollViewModel,
+                        onBack = { navController.popBackStack() },
+                        onPollCreated = { navController.popBackStack() }
+                    )
+                }
+                composable(Screen.Settings.route) {
+                    SettingsScreen(
+                        viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(Screen.Archive.route) {
+                    val archiveViewModel = remember { ArchiveViewModel() }
+                    ArchiveScreen(
+                        viewModel = archiveViewModel,
+                        onBack = { navController.popBackStack() }
+                    )
                 }
             }
         }

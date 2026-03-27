@@ -1,21 +1,694 @@
 package com.sobuu.ghostpoll
 
+import com.sobuu.ghostpoll.db.DatabaseFactory
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
+/**
+ * Integration tests for all HTTP routes.
+ *
+ * Each test uses an isolated in-memory SQLite database so tests are fully
+ * independent and leave no state on disk.
+ */
 class ApplicationTest {
 
-    @Test
-    fun testRoot() = testApplication {
+    // -----------------------------------------------------------------------
+    // Infrastructure helpers
+    // -----------------------------------------------------------------------
+
+    /**
+     * Runs [block] inside a [testApplication] with an in-memory SQLite
+     * database and the full server configuration installed.
+     */
+    private fun withTestApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
+        // Use a unique temp file per test for complete isolation. SQLite :memory: databases
+        // create a separate DB per pool connection, causing tables to be invisible across
+        // connections in the same test. A temp file gives one shared database to all connections.
+        val dbFile = java.io.File.createTempFile("ghostpoll_test_", ".db")
+        dbFile.deleteOnExit()
         application {
-            module()
+            DatabaseFactory.init("jdbc:sqlite:${dbFile.absolutePath}")
+            configureServer()
         }
-        val response = client.get("/")
-        assertEquals(HttpStatusCode.OK, response.status)
-        assertEquals("Ktor: ${Greeting().greet()}", response.bodyAsText())
+        block()
+    }
+
+    /**
+     * Returns an HTTP client pre-configured with JSON content negotiation,
+     * suitable for sending and receiving JSON bodies in tests.
+     */
+    private fun ApplicationTestBuilder.jsonClient() = createClient {
+        install(ContentNegotiation) { json() }
+    }
+
+    /** Logs in as admin and returns the session token. */
+    private suspend fun ApplicationTestBuilder.loginAsAdmin(): String {
+        val resp = jsonClient().post("/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(LoginRequest("admin", "ghostpoll"))
+        }
+        assertEquals(HttpStatusCode.OK, resp.status, "Login must succeed before test proceeds")
+        return Json.decodeFromString<LoginResponse>(resp.bodyAsText()).token
+    }
+
+    /** Creates a minimal valid poll and returns its ID. */
+    private suspend fun ApplicationTestBuilder.createTestPoll(token: String): String {
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    translations = listOf(
+                        PollTranslation(
+                            "en",
+                            "Favourite colour?",
+                            listOf("Red", "Blue")
+                        )
+                    ),
+                    duration = 24,
+                    scheduledAt = System.currentTimeMillis()
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.OK, resp.status)
+        return Json.decodeFromString<Poll>(resp.bodyAsText()).id
+    }
+
+    // -----------------------------------------------------------------------
+    // Health
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `health endpoint returns ok`() = withTestApp {
+        val resp = client.get("/health")
+        assertEquals(HttpStatusCode.OK, resp.status)
+        assertContains(resp.bodyAsText(), "ok")
+    }
+
+    // -----------------------------------------------------------------------
+    // Authentication
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `login with valid credentials returns a non-empty token`() = withTestApp {
+        val resp = jsonClient().post("/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(LoginRequest("admin", "ghostpoll"))
+        }
+        assertEquals(HttpStatusCode.OK, resp.status)
+        val body = Json.decodeFromString<LoginResponse>(resp.bodyAsText())
+        assertTrue(body.token.isNotEmpty())
+    }
+
+    @Test
+    fun `login with wrong password returns 401`() = withTestApp {
+        val resp = jsonClient().post("/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(LoginRequest("admin", "wrongpassword"))
+        }
+        assertEquals(HttpStatusCode.Unauthorized, resp.status)
+    }
+
+    @Test
+    fun `login with wrong username returns 401`() = withTestApp {
+        val resp = jsonClient().post("/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(LoginRequest("nobody", "ghostpoll"))
+        }
+        assertEquals(HttpStatusCode.Unauthorized, resp.status)
+    }
+
+    @Test
+    fun `login with blank username returns 400`() = withTestApp {
+        val resp = jsonClient().post("/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(LoginRequest("", "ghostpoll"))
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `login with blank password returns 400`() = withTestApp {
+        val resp = jsonClient().post("/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(LoginRequest("admin", ""))
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    // -----------------------------------------------------------------------
+    // Public poll listing
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `GET polls returns empty list when no polls exist`() = withTestApp {
+        val resp = client.get("/polls")
+        assertEquals(HttpStatusCode.OK, resp.status)
+        assertEquals("[]", resp.bodyAsText().trim())
+    }
+
+    @Test
+    fun `GET polls with unsupported lang returns 400`() = withTestApp {
+        val resp = client.get("/polls?lang=xx")
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `GET polls with valid lang filter returns matching polls`() = withTestApp {
+        val token = loginAsAdmin()
+        createTestPoll(token)
+        val resp = client.get("/polls?lang=en")
+        assertEquals(HttpStatusCode.OK, resp.status)
+        val polls = Json.decodeFromString<List<Poll>>(resp.bodyAsText())
+        assertTrue(polls.isNotEmpty())
+        assertTrue(polls.all { p -> p.translations.all { it.language == "en" } })
+    }
+
+    @Test
+    fun `GET polls with lang filter that has no match returns empty list`() = withTestApp {
+        val token = loginAsAdmin()
+        createTestPoll(token) // English-only poll
+        val resp = client.get("/polls?lang=ja")
+        assertEquals(HttpStatusCode.OK, resp.status)
+        val polls = Json.decodeFromString<List<Poll>>(resp.bodyAsText())
+        assertTrue(polls.all { it.translations.isEmpty() })
+    }
+
+    // -----------------------------------------------------------------------
+    // Public response submission
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `POST response with valid data returns ok`() = withTestApp {
+        val token = loginAsAdmin()
+        val pollId = createTestPoll(token)
+        val resp = jsonClient().post("/polls/$pollId/responses") {
+            contentType(ContentType.Application.Json)
+            setBody(PollResponse(pollId, "Red", "en"))
+        }
+        assertEquals(HttpStatusCode.OK, resp.status)
+        assertContains(resp.bodyAsText(), "ok")
+    }
+
+    @Test
+    fun `POST response with blank answer returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val pollId = createTestPoll(token)
+        val resp = jsonClient().post("/polls/$pollId/responses") {
+            contentType(ContentType.Application.Json)
+            setBody(PollResponse(pollId, "", "en"))
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST response with unsupported language returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val pollId = createTestPoll(token)
+        val resp = jsonClient().post("/polls/$pollId/responses") {
+            contentType(ContentType.Application.Json)
+            setBody(PollResponse(pollId, "Red", "xx"))
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST response with answer exceeding 200 chars returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val pollId = createTestPoll(token)
+        val resp = jsonClient().post("/polls/$pollId/responses") {
+            contentType(ContentType.Application.Json)
+            setBody(PollResponse(pollId, "x".repeat(201), "en"))
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    // -----------------------------------------------------------------------
+    // Admin — list polls
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `GET admin polls without token returns 401`() = withTestApp {
+        val resp = client.get("/admin/polls")
+        assertEquals(HttpStatusCode.Unauthorized, resp.status)
+    }
+
+    @Test
+    fun `GET admin polls with fake token returns 401`() = withTestApp {
+        val resp = client.get("/admin/polls") {
+            header(HttpHeaders.Authorization, "Bearer not-a-real-token")
+        }
+        assertEquals(HttpStatusCode.Unauthorized, resp.status)
+    }
+
+    @Test
+    fun `GET admin polls with valid token returns poll list`() = withTestApp {
+        val token = loginAsAdmin()
+        createTestPoll(token)
+        val resp = jsonClient().get("/admin/polls") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        assertEquals(HttpStatusCode.OK, resp.status)
+        val polls = Json.decodeFromString<List<Poll>>(resp.bodyAsText())
+        assertTrue(polls.isNotEmpty())
+    }
+
+    // -----------------------------------------------------------------------
+    // Admin — create poll
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `POST admin polls creates poll and returns it`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    translations = listOf(
+                        PollTranslation(
+                            "en",
+                            "Best language?",
+                            listOf("Kotlin", "Swift", "Rust")
+                        )
+                    ),
+                    duration = 48,
+                    scheduledAt = System.currentTimeMillis()
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.OK, resp.status)
+        val poll = Json.decodeFromString<Poll>(resp.bodyAsText())
+        assertEquals("Best language?", poll.translations.first().question)
+        assertEquals(3, poll.translations.first().options.size)
+        assertEquals(48, poll.duration)
+    }
+
+    @Test
+    fun `POST admin polls without token returns 401`() = withTestApp {
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            setBody(
+                CreatePollRequest(
+                    translations = listOf(PollTranslation("en", "Test?", listOf("A", "B"))),
+                    duration = 24,
+                    scheduledAt = System.currentTimeMillis()
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.Unauthorized, resp.status)
+    }
+
+    @Test
+    fun `POST admin polls with empty translations returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(CreatePollRequest(emptyList(), 24, System.currentTimeMillis()))
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST admin polls with only one option returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "Test?", listOf("Only one"))),
+                    24,
+                    System.currentTimeMillis()
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST admin polls with more than 10 options returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "Test?", List(11) { "opt$it" })),
+                    24,
+                    System.currentTimeMillis()
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST admin polls with duration 0 returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "Test?", listOf("A", "B"))),
+                    0,
+                    System.currentTimeMillis()
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST admin polls with duration greater than 168 returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "Test?", listOf("A", "B"))),
+                    169,
+                    System.currentTimeMillis()
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST admin polls with unsupported language returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    listOf(PollTranslation("xx", "Test?", listOf("A", "B"))),
+                    24,
+                    System.currentTimeMillis()
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST admin polls with blank question returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "", listOf("A", "B"))),
+                    24,
+                    System.currentTimeMillis()
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST admin polls with question exceeding 500 chars returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "x".repeat(501), listOf("A", "B"))),
+                    24,
+                    System.currentTimeMillis()
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    // -----------------------------------------------------------------------
+    // Admin — results
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `GET admin results without token returns 401`() = withTestApp {
+        val resp = client.get("/admin/polls/any-id/results")
+        assertEquals(HttpStatusCode.Unauthorized, resp.status)
+    }
+
+    @Test
+    fun `GET admin results returns empty map when no votes submitted`() = withTestApp {
+        val token = loginAsAdmin()
+        val pollId = createTestPoll(token)
+        val resp = jsonClient().get("/admin/polls/$pollId/results") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        assertEquals(HttpStatusCode.OK, resp.status)
+        val results = Json.decodeFromString<PollResults>(resp.bodyAsText())
+        assertEquals(pollId, results.pollId)
+        assertTrue(results.results.isEmpty())
+    }
+
+    @Test
+    fun `GET admin results aggregates submitted votes correctly`() = withTestApp {
+        val token = loginAsAdmin()
+        val pollId = createTestPoll(token)
+
+        // 2× Red, 1× Blue
+        repeat(2) {
+            jsonClient().post("/polls/$pollId/responses") {
+                contentType(ContentType.Application.Json)
+                setBody(PollResponse(pollId, "Red", "en"))
+            }
+        }
+        jsonClient().post("/polls/$pollId/responses") {
+            contentType(ContentType.Application.Json)
+            setBody(PollResponse(pollId, "Blue", "en"))
+        }
+
+        val resp = jsonClient().get("/admin/polls/$pollId/results") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        assertEquals(HttpStatusCode.OK, resp.status)
+        val results = Json.decodeFromString<PollResults>(resp.bodyAsText())
+        assertEquals(2, results.results["Red"])
+        assertEquals(1, results.results["Blue"])
+    }
+
+    // -----------------------------------------------------------------------
+    // Security headers
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `responses include X-Content-Type-Options nosniff header`() = withTestApp {
+        val resp = client.get("/health")
+        assertEquals("nosniff", resp.headers["X-Content-Type-Options"])
+    }
+
+    @Test
+    fun `responses include X-Frame-Options DENY header`() = withTestApp {
+        val resp = client.get("/health")
+        assertEquals("DENY", resp.headers["X-Frame-Options"])
+    }
+
+    @Test
+    fun `responses include X-XSS-Protection header`() = withTestApp {
+        val resp = client.get("/health")
+        assertNotNull(resp.headers["X-XSS-Protection"])
+    }
+
+    // -----------------------------------------------------------------------
+    // Validation unit tests
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `validateCreatePollRequest accepts valid request`() {
+        val req = CreatePollRequest(
+            listOf(PollTranslation("en", "Valid question?", listOf("A", "B"))),
+            duration = 24,
+            scheduledAt = System.currentTimeMillis()
+        )
+        assertNull(validateCreatePollRequest(req))
+    }
+
+    @Test
+    fun `validateCreatePollRequest rejects empty translations`() {
+        assertNotNull(
+            validateCreatePollRequest(
+                CreatePollRequest(emptyList(), 24, System.currentTimeMillis())
+            )
+        )
+    }
+
+    @Test
+    fun `validateCreatePollRequest rejects duration below 1`() {
+        assertNotNull(
+            validateCreatePollRequest(
+                CreatePollRequest(listOf(PollTranslation("en", "Q?", listOf("A", "B"))), 0, 0L)
+            )
+        )
+    }
+
+    @Test
+    fun `validateCreatePollRequest rejects duration above 168`() {
+        assertNotNull(
+            validateCreatePollRequest(
+                CreatePollRequest(listOf(PollTranslation("en", "Q?", listOf("A", "B"))), 169, 0L)
+            )
+        )
+    }
+
+    @Test
+    fun `validateCreatePollRequest accepts boundary duration of 1`() {
+        assertNull(
+            validateCreatePollRequest(
+                CreatePollRequest(listOf(PollTranslation("en", "Q?", listOf("A", "B"))), 1, 0L)
+            )
+        )
+    }
+
+    @Test
+    fun `validateCreatePollRequest accepts boundary duration of 168`() {
+        assertNull(
+            validateCreatePollRequest(
+                CreatePollRequest(listOf(PollTranslation("en", "Q?", listOf("A", "B"))), 168, 0L)
+            )
+        )
+    }
+
+    @Test
+    fun `validateCreatePollRequest rejects fewer than 2 options`() {
+        assertNotNull(
+            validateCreatePollRequest(
+                CreatePollRequest(listOf(PollTranslation("en", "Q?", listOf("A"))), 24, 0L)
+            )
+        )
+    }
+
+    @Test
+    fun `validateCreatePollRequest rejects more than 10 options`() {
+        assertNotNull(
+            validateCreatePollRequest(
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "Q?", List(11) { "opt$it" })),
+                    24,
+                    0L
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `validateCreatePollRequest rejects unsupported language`() {
+        assertNotNull(
+            validateCreatePollRequest(
+                CreatePollRequest(listOf(PollTranslation("xx", "Q?", listOf("A", "B"))), 24, 0L)
+            )
+        )
+    }
+
+    @Test
+    fun `validateCreatePollRequest rejects blank question`() {
+        assertNotNull(
+            validateCreatePollRequest(
+                CreatePollRequest(listOf(PollTranslation("en", "  ", listOf("A", "B"))), 24, 0L)
+            )
+        )
+    }
+
+    @Test
+    fun `validateCreatePollRequest rejects question longer than 500 chars`() {
+        assertNotNull(
+            validateCreatePollRequest(
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "x".repeat(501), listOf("A", "B"))),
+                    24,
+                    0L
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `validateCreatePollRequest rejects option longer than 200 chars`() {
+        assertNotNull(
+            validateCreatePollRequest(
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "Q?", listOf("x".repeat(201), "B"))),
+                    24,
+                    0L
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `validatePollResponse accepts valid response`() {
+        assertNull(validatePollResponse(PollResponse("id", "Red", "en")))
+    }
+
+    @Test
+    fun `validatePollResponse rejects blank answer`() {
+        assertNotNull(validatePollResponse(PollResponse("id", "", "en")))
+    }
+
+    @Test
+    fun `validatePollResponse rejects unsupported language`() {
+        assertNotNull(validatePollResponse(PollResponse("id", "Red", "xx")))
+    }
+
+    @Test
+    fun `validatePollResponse rejects answer longer than 200 chars`() {
+        assertNotNull(validatePollResponse(PollResponse("id", "x".repeat(201), "en")))
+    }
+
+    // -----------------------------------------------------------------------
+    // Token helper tests
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `bearerToken extracts token from valid header`() {
+        assertEquals("my-token", bearerToken("Bearer my-token"))
+    }
+
+    @Test
+    fun `bearerToken returns null for null header`() {
+        assertNull(bearerToken(null))
+    }
+
+    @Test
+    fun `bearerToken returns null for empty bearer`() {
+        assertNull(bearerToken("Bearer "))
+    }
+
+    @Test
+    fun `isValidToken returns false for null`() {
+        assertTrue(!isValidToken(null))
+    }
+
+    @Test
+    fun `isValidToken returns false for unknown token`() {
+        assertTrue(!isValidToken("unknown-token"))
     }
 }

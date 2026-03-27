@@ -25,7 +25,11 @@ dependencies {
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.server.cors)
     implementation(libs.ktor.server.call.logging)
-    testImplementation(libs.ktor.server.tests)
+    implementation(libs.ktor.server.rate.limit)
+    implementation(libs.ktor.server.status.pages)
+    implementation(libs.ktor.server.default.headers)
+    testImplementation(libs.ktor.client.content.negotiation)
+    testImplementation(libs.ktor.serialization.kotlinx.json)
 
     implementation(libs.exposed.core)
     implementation(libs.exposed.dao)
