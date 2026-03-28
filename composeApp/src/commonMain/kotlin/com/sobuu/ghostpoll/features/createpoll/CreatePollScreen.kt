@@ -2,6 +2,7 @@ package com.sobuu.ghostpoll.features.createpoll
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,10 +24,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -94,6 +98,11 @@ import ghostpoll.composeapp.generated.resources.schedule
 import ghostpoll.composeapp.generated.resources.single_choice
 import ghostpoll.composeapp.generated.resources.single_choice_hint
 import ghostpoll.composeapp.generated.resources.title_placeholder
+import kotlinx.datetime.Clock
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -140,6 +149,216 @@ private fun durationLabel(hours: Int): String = when (hours) {
 /** Minimum width at which the sidebar is shown as a fixed right panel. */
 private val SIDEBAR_BREAKPOINT = 700.dp
 
+// ---------------------------------------------------------------------------
+// Date/time helpers
+// ---------------------------------------------------------------------------
+
+private fun daysInMonth(year: Int, month: Int): Int = when (month) {
+    1, 3, 5, 7, 8, 10, 12 -> 31
+    4, 6, 9, 11 -> 30
+    2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
+    else -> 30
+}
+
+private fun monthName(m: Int): String = when (m) {
+    1 -> "January"; 2 -> "February"; 3 -> "March"; 4 -> "April"
+    5 -> "May"; 6 -> "June"; 7 -> "July"; 8 -> "August"
+    9 -> "September"; 10 -> "October"; 11 -> "November"; else -> "December"
+}
+
+/**
+ * A label + ‹ value › stepper row used inside the date/time picker card.
+ */
+@Composable
+private fun PickerStepper(
+    label: String,
+    value: String,
+    onPrev: () -> Unit,
+    onNext: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+            modifier = Modifier.width(72.dp)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onPrev, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+                Text("‹", style = MaterialTheme.typography.titleLarge)
+            }
+            Text(
+                value,
+                modifier = Modifier.widthIn(min = 96.dp),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            TextButton(onClick = onNext, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+                Text("›", style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    }
+}
+
+/**
+ * Two-step date → time picker.
+ *
+ * Rendered as a plain Box overlay inside the composable tree — no Dialog or
+ * Popup window layers, which are unreliable on CMP browser (WasmJS) targets.
+ *
+ * Step 0 — pick a date (month / day / year).
+ * Step 1 — pick a time (hour / minute).
+ * On "Schedule", [onConfirm] receives the combined Unix epoch milliseconds.
+ */
+@Composable
+private fun ScheduleDateTimeOverlay(
+    onDismiss: () -> Unit,
+    onConfirm: (scheduledAtMs: Long) -> Unit
+) {
+    val tz = TimeZone.currentSystemDefault()
+    val now = remember { Clock.System.now().toLocalDateTime(tz) }
+
+    var step by remember { mutableStateOf(0) }
+    var year by remember { mutableStateOf(now.year) }
+    var month by remember { mutableStateOf(now.monthNumber) }
+    var day by remember { mutableStateOf(now.dayOfMonth) }
+    var hour by remember { mutableStateOf(now.hour) }
+    var minute by remember { mutableStateOf((now.minute / 5) * 5) }
+
+    // Clamp day when month or year changes
+    LaunchedEffect(year, month) {
+        val max = daysInMonth(year, month)
+        if (day > max) day = max
+    }
+
+    // Full-screen scrim — clicking it closes the picker
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.Center
+    ) {
+        // Wrapper Box consumes clicks so they don't reach the scrim
+        Box(modifier = Modifier.clickable {}) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(340.dp)
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (step == 0) {
+                        // ── Step 0: Date ─────────────────────────────────
+                        Text(
+                            "Activation date", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                        )
+                        Text(
+                            "${monthName(month)} ${day.toString().padStart(2, '0')}, $year",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        HorizontalDivider()
+
+                        PickerStepper(
+                            label = "Month",
+                            value = monthName(month),
+                            onPrev = { month = if (month > 1) month - 1 else 12 },
+                            onNext = { month = if (month < 12) month + 1 else 1 }
+                        )
+                        PickerStepper(
+                            label = "Day",
+                            value = day.toString().padStart(2, '0'),
+                            onPrev = { day = if (day > 1) day - 1 else daysInMonth(year, month) },
+                            onNext = { day = if (day < daysInMonth(year, month)) day + 1 else 1 }
+                        )
+                        PickerStepper(
+                            label = "Year",
+                            value = year.toString(),
+                            onPrev = { if (year > now.year) year-- },
+                            onNext = { if (year < now.year + 5) year++ }
+                        )
+
+                        HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                            ) { Text("Cancel") }
+                            Spacer(Modifier.width(4.dp))
+                            TextButton(
+                                onClick = { step = 1 },
+                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                            ) { Text("Next") }
+                        }
+                    } else {
+                        // ── Step 1: Time ─────────────────────────────────
+                        Text(
+                            "Activation date & time",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                        )
+                        Text(
+                            "${monthName(month)} ${day.toString().padStart(2, '0')}, $year" +
+                                    "  ·  ${hour.toString().padStart(2, '0')}:${
+                                        minute.toString().padStart(2, '0')
+                                    }",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        HorizontalDivider()
+
+                        PickerStepper(
+                            label = "Hour",
+                            value = hour.toString().padStart(2, '0'),
+                            onPrev = { hour = (hour + 23) % 24 },
+                            onNext = { hour = (hour + 1) % 24 }
+                        )
+                        val minuteSteps = 60 / 5
+                        PickerStepper(
+                            label = "Minute",
+                            value = minute.toString().padStart(2, '0'),
+                            onPrev = {
+                                minute = ((minute / 5 + minuteSteps - 1) % minuteSteps) * 5
+                            },
+                            onNext = { minute = ((minute / 5 + 1) % minuteSteps) * 5 }
+                        )
+
+                        HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = { step = 0 },
+                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                            ) { Text("Back") }
+                            Spacer(Modifier.width(4.dp))
+                            TextButton(
+                                onClick = {
+                                    val ldt = LocalDateTime(year, month, day, hour, minute)
+                                    onConfirm(ldt.toInstant(tz).toEpochMilliseconds())
+                                },
+                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                            ) { Text(stringResource(Res.string.schedule)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /**
  * Create-poll screen.
  *
@@ -158,6 +377,8 @@ fun CreatePollScreen(
         if (viewModel.state.success) onPollCreated()
     }
 
+    var showSchedulePicker by remember { mutableStateOf(false) }
+
     val fieldShape = RoundedCornerShape(50)
     val fieldColors = TextFieldDefaults.colors(
         focusedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
@@ -167,13 +388,38 @@ fun CreatePollScreen(
         disabledContainerColor = Color.Gray
     )
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWide = maxWidth >= SIDEBAR_BREAKPOINT
+    // Outer Box so the overlay can sit in front of the entire layout
+    Box(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isWide = maxWidth >= SIDEBAR_BREAKPOINT
 
-        if (isWide) {
-            WideLayout(viewModel, onBack, fieldShape, fieldColors)
-        } else {
-            NarrowLayout(viewModel, onBack, fieldShape, fieldColors)
+            if (isWide) {
+                WideLayout(
+                    viewModel = viewModel,
+                    onBack = onBack,
+                    fieldShape = fieldShape,
+                    fieldColors = fieldColors,
+                    onScheduleClick = { showSchedulePicker = true }
+                )
+            } else {
+                NarrowLayout(
+                    viewModel = viewModel,
+                    onBack = onBack,
+                    fieldShape = fieldShape,
+                    fieldColors = fieldColors,
+                    onScheduleClick = { showSchedulePicker = true }
+                )
+            }
+        }
+
+        if (showSchedulePicker) {
+            ScheduleDateTimeOverlay(
+                onDismiss = { showSchedulePicker = false },
+                onConfirm = { scheduledAtMs ->
+                    showSchedulePicker = false
+                    viewModel.schedule(scheduledAtMs)
+                }
+            )
         }
     }
 }
@@ -188,7 +434,8 @@ private fun WideLayout(
     viewModel: CreatePollViewModel,
     onBack: () -> Unit,
     fieldShape: RoundedCornerShape,
-    fieldColors: androidx.compose.material3.TextFieldColors
+    fieldColors: androidx.compose.material3.TextFieldColors,
+    onScheduleClick: () -> Unit
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -201,7 +448,7 @@ private fun WideLayout(
             LanguageColumnsArea(viewModel, fieldShape, fieldColors, modifier = Modifier.weight(1f))
             BottomBar(viewModel)
         }
-        Sidebar(viewModel = viewModel, onBack = onBack)
+        Sidebar(viewModel = viewModel, onBack = onBack, onScheduleClick = onScheduleClick)
     }
 }
 
@@ -211,7 +458,8 @@ private fun NarrowLayout(
     viewModel: CreatePollViewModel,
     onBack: () -> Unit,
     fieldShape: RoundedCornerShape,
-    fieldColors: androidx.compose.material3.TextFieldColors
+    fieldColors: androidx.compose.material3.TextFieldColors,
+    onScheduleClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -266,11 +514,7 @@ private fun NarrowLayout(
                     containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
                     enabled = !viewModel.state.isLoading,
                     modifier = Modifier.weight(1f),
-                    onClick = {
-                        viewModel.schedule(
-                            kotlinx.datetime.Clock.System.now().toEpochMilliseconds() + 3_600_000L
-                        )
-                    }
+                    onClick = onScheduleClick
                 )
                 SidebarButton(
                     text = if (viewModel.state.isLoading) "..." else stringResource(Res.string.release),
@@ -358,7 +602,11 @@ private fun BottomBar(viewModel: CreatePollViewModel) {
 }
 
 @Composable
-private fun Sidebar(viewModel: CreatePollViewModel, onBack: () -> Unit) {
+private fun Sidebar(
+    viewModel: CreatePollViewModel,
+    onBack: () -> Unit,
+    onScheduleClick: () -> Unit
+) {
     Column(
         modifier = Modifier
             .width(140.dp)
@@ -399,11 +647,7 @@ private fun Sidebar(viewModel: CreatePollViewModel, onBack: () -> Unit) {
                 text = stringResource(Res.string.schedule),
                 containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
                 enabled = !viewModel.state.isLoading,
-                onClick = {
-                    viewModel.schedule(
-                        kotlinx.datetime.Clock.System.now().toEpochMilliseconds() + 3_600_000L
-                    )
-                }
+                onClick = onScheduleClick
             )
             SidebarButton(
                 text = if (viewModel.state.isLoading) "..." else stringResource(Res.string.release),

@@ -147,7 +147,7 @@ fun main() {
         )
     }
     DatabaseFactory.init()
-    embeddedServer(Netty, port = 8081, host = "0.0.0.0") {
+    embeddedServer(Netty, port = 9000, host = "0.0.0.0") {
         configureServer()
     }.start(wait = true)
 }

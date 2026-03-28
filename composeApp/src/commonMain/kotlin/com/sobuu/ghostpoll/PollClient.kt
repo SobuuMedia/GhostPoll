@@ -105,7 +105,7 @@ class InvalidCredentialsException : Exception("Invalid credentials")
 object PollClient {
 
     /** Base URL of the GhostPoll backend. Override for staging / production deployments. */
-    const val BASE_URL = "http://localhost:8081"
+    const val BASE_URL = "http://localhost:9000"
 
     private var _client: HttpClient? = null
     private val client: HttpClient

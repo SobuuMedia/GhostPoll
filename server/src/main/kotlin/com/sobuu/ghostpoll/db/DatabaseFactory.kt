@@ -17,7 +17,7 @@ object DatabaseFactory {
     fun init(url: String = "jdbc:sqlite:survey.db") {
         Database.connect(url, driver = "org.sqlite.JDBC")
         transaction {
-            SchemaUtils.createMissingTablesAndColumns(Polls, PollTranslations, Responses)
+            SchemaUtils.create(Polls, PollTranslations, Responses)
         }
     }
 }
