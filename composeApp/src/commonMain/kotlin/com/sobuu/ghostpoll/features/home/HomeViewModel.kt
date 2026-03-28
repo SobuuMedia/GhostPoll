@@ -14,7 +14,7 @@ import com.sobuu.ghostpoll.PollClient
 import com.sobuu.ghostpoll.SimulationConfig
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 sealed class TimeLabel {
     object Finished : TimeLabel()

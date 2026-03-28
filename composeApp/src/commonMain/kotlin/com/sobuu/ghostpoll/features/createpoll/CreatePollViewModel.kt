@@ -9,7 +9,7 @@ import com.sobuu.ghostpoll.CreatePollRequest
 import com.sobuu.ghostpoll.PollClient
 import com.sobuu.ghostpoll.PollTranslation
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 class CreatePollViewModel : ViewModel() {
 

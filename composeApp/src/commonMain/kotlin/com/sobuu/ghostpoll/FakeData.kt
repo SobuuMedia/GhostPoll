@@ -1,6 +1,6 @@
 package com.sobuu.ghostpoll
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /**
  * Deterministic fake polls and vote results used by simulation mode.

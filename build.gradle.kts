@@ -1,3 +1,5 @@
+import java.net.Socket
+
 plugins {
     // this is necessary to avoid the plugins to be loaded multiple times
     // in each subproject's classloader
@@ -10,30 +12,89 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform) apply false
 }
 
+fun waitForPort(port: Int, timeoutMs: Long = 120000) {
+    val start = System.currentTimeMillis()
+    while (System.currentTimeMillis() - start < timeoutMs) {
+        try {
+            Socket("localhost", port).use { return }
+        } catch (_: Exception) {
+            Thread.sleep(200)
+        }
+    }
+    throw RuntimeException("❌ Port $port did not open within ${timeoutMs}ms")
+}
+
 tasks.register("dev") {
     group = "application"
-    description = "Start the Ktor server (port 8081) and the web dashboard (port 8080) in parallel"
+    description = "Start backend (9000) and frontend (8080) with proper orchestration"
 
     doLast {
-        val gradlew = if (System.getProperty("os.name").lowercase().contains("win"))
-            "${rootDir}/gradlew.bat" else "${rootDir}/gradlew"
+        val isWindows = System.getProperty("os.name").lowercase().contains("win")
+        val gradlew = if (isWindows) "${rootDir}/gradlew.bat" else "${rootDir}/gradlew"
 
-        val server = ProcessBuilder(gradlew, "--no-daemon", ":server:run")
+        println("🧹 Cleaning up ports 8080 & 9000...")
+
+        if (!isWindows) {
+            for (port in listOf(8080, 9000)) {
+                ProcessBuilder(
+                    "sh",
+                    "-c",
+                    "kill \$(lsof -ti :$port) 2>/dev/null || true"
+                ).start().waitFor()
+            }
+        }
+
+        println("🚀 Starting backend on port 9000...")
+
+        val server = ProcessBuilder(
+            gradlew,
+            "--no-daemon",
+            ":server:run"
+        )
             .directory(rootDir)
             .inheritIO()
             .start()
 
-        val dashboard =
-            ProcessBuilder(gradlew, "--no-daemon", ":composeApp:wasmJsBrowserDevelopmentRun")
-                .directory(rootDir)
-                .inheritIO()
-                .start()
+        // Wait until backend is actually ready
+        waitForPort(9000)
+        println("✅ Backend is up on 9000")
+
+        println("🌐 Starting frontend on port 8080...")
+
+        val dashboard = ProcessBuilder(
+            gradlew,
+            "--no-daemon",
+            ":composeApp:wasmJsBrowserDevelopmentRun"
+        )
+            .directory(rootDir)
+            .inheritIO()
+            .start()
 
         Runtime.getRuntime().addShutdownHook(Thread {
-            server.destroy()
-            dashboard.destroy()
+            println("\n🛑 Shutting down dev environment...")
+
+            listOf(server, dashboard).forEach {
+                it.destroy()
+            }
+
+            listOf(server, dashboard).forEach {
+                it.waitFor(3, TimeUnit.SECONDS)
+            }
+
+            listOf(server, dashboard).forEach {
+                if (it.isAlive) it.destroyForcibly()
+            }
+
+            println("✅ Shutdown complete")
         })
 
-        listOf(server, dashboard).forEach { it.waitFor() }
+        // Proper parallel waiting
+        val threads = listOf(server, dashboard).map { process ->
+            Thread {
+                process.waitFor()
+            }.apply { start() }
+        }
+
+        threads.forEach { it.join() }
     }
 }

@@ -98,7 +98,6 @@ import ghostpoll.composeapp.generated.resources.schedule
 import ghostpoll.composeapp.generated.resources.single_choice
 import ghostpoll.composeapp.generated.resources.single_choice_hint
 import ghostpoll.composeapp.generated.resources.title_placeholder
-import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -106,6 +105,7 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 private fun languageFlag(lang: String): DrawableResource = when (lang) {
     "es" -> Res.drawable.flag_es
