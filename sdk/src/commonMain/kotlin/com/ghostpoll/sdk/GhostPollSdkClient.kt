@@ -5,9 +5,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
@@ -63,11 +65,24 @@ internal object GhostPollSdkClient {
     /**
      * Fetches all active polls from the server, mapped to [ActivePoll] using the
      * best available translation for [language] (falls back to "en", then any).
+     *
+     * @throws GhostPollUnauthorizedException if the server returns 401 (bad or missing API key).
      */
-    suspend fun fetchActivePolls(serverUrl: String, language: String): List<ActivePoll> {
-        val polls: List<ServerPoll> = client
-            .get("$serverUrl/polls?lang=$language")
-            .body()
+    suspend fun fetchActivePolls(
+        serverUrl: String,
+        language: String,
+        apiKey: String? = null
+    ): List<ActivePoll> {
+        val response = client.get("$serverUrl/polls?lang=$language") {
+            apiKey?.let { header("X-GhostPoll-Key", it) }
+        }
+        if (response.status == HttpStatusCode.Unauthorized) {
+            throw GhostPollUnauthorizedException(
+                "GhostPoll: unauthorized — the API key is missing or invalid. " +
+                        "Pass your key via GhostPoll.init(apiKey = \"...\")."
+            )
+        }
+        val polls: List<ServerPoll> = response.body()
         return polls
             .filter { it.status == "active" }
             .mapNotNull { poll ->
@@ -84,16 +99,28 @@ internal object GhostPollSdkClient {
             }
     }
 
-    /** Submits a single answer for a poll response. */
+    /**
+     * Submits a single answer for a poll response.
+     *
+     * @throws GhostPollUnauthorizedException if the server returns 401 (bad or missing API key).
+     */
     suspend fun submitResponse(
         serverUrl: String,
         pollId: String,
         answer: String,
-        language: String
+        language: String,
+        apiKey: String? = null
     ) {
-        client.post("$serverUrl/polls/$pollId/responses") {
+        val response = client.post("$serverUrl/polls/$pollId/responses") {
             contentType(ContentType.Application.Json)
+            apiKey?.let { header("X-GhostPoll-Key", it) }
             setBody(SubmitRequest(pollId, answer, language))
+        }
+        if (response.status == HttpStatusCode.Unauthorized) {
+            throw GhostPollUnauthorizedException(
+                "GhostPoll: unauthorized — the API key is missing or invalid. " +
+                        "Pass your key via GhostPoll.init(apiKey = \"...\")."
+            )
         }
     }
 }

@@ -69,6 +69,48 @@
     <!-- Settings -->
     <string name="settings">设置</string>
     <string name="settings_language">仪表板语言</string>
+    <string name="settings_api_key">API 密钥</string>
+    <string name="settings_api_key_hint">在 SDK 中使用此密钥，以便与您的 GhostPoll 服务器进行身份验证。</string>
+    <string name="api_key_copy">复制</string>
+    <string name="api_key_copied">已复制！</string>
+    <string name="api_key_rotate">轮换密钥…</string>
+    <string name="api_key_rotate_title">轮换 API 密钥？</string>
+    <string name="api_key_rotate_confirm">这将使您当前的密钥失效。使用旧密钥的 SDK 在更新之前将停止工作。</string>
+    <string name="error_load_api_key">无法加载 API 密钥</string>
+    <string name="error_rotate_api_key">无法轮换 API 密钥</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">开发者选项</string>
+    <string name="simulation_mode">模拟模式</string>
+    <string name="simulation_mode_hint">使用虚假投票和结果——无需服务器</string>
+
+    <!-- Common actions -->
+    <string name="next">下一步</string>
+    <string name="rotate">轮换</string>
+    <string name="loading">加载中…</string>
+    <string name="show_password">显示密码</string>
+    <string name="hide_password">隐藏密码</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">激活日期</string>
+    <string name="picker_activation_date_time">激活日期和时间</string>
+    <string name="picker_month">月</string>
+    <string name="picker_day">日</string>
+    <string name="picker_year">年</string>
+    <string name="picker_hour">时</string>
+    <string name="picker_minute">分</string>
+    <string name="month_1">一月</string>
+    <string name="month_2">二月</string>
+    <string name="month_3">三月</string>
+    <string name="month_4">四月</string>
+    <string name="month_5">五月</string>
+    <string name="month_6">六月</string>
+    <string name="month_7">七月</string>
+    <string name="month_8">八月</string>
+    <string name="month_9">九月</string>
+    <string name="month_10">十月</string>
+    <string name="month_11">十一月</string>
+    <string name="month_12">十二月</string>
 
     <!-- Language names -->
     <string name="lang_en">英语</string>

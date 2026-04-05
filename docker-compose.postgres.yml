@@ -1,0 +1,29 @@
+# PostgreSQL override — run alongside the base compose file:
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ghostpoll}
+      POSTGRES_USER: ${POSTGRES_USER:-ghostpoll}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ghostpoll}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-ghostpoll}?user=${POSTGRES_USER:-ghostpoll}&password=${POSTGRES_PASSWORD:-changeme}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

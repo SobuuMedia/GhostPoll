@@ -25,7 +25,7 @@ class ArchiveViewModel : ViewModel() {
     val currentPageEntries: List<ArchivedEntry>
         get() = entries.drop(currentPage * pageSize).take(pageSize)
 
-    fun setPageSize(size: Int) {
+    fun changePageSize(size: Int) {
         pageSize = size
         currentPage = 0
     }

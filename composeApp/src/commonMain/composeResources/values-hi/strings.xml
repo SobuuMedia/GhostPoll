@@ -69,6 +69,48 @@
     <!-- Settings -->
     <string name="settings">सेटिंग्स</string>
     <string name="settings_language">डैशबोर्ड भाषा</string>
+    <string name="settings_api_key">API की</string>
+    <string name="settings_api_key_hint">अपने GhostPoll सर्वर से प्रमाणीकरण के लिए SDK में यह की उपयोग करें।</string>
+    <string name="api_key_copy">कॉपी करें</string>
+    <string name="api_key_copied">कॉपी हो गया!</string>
+    <string name="api_key_rotate">की रोटेट करें…</string>
+    <string name="api_key_rotate_title">API की रोटेट करें?</string>
+    <string name="api_key_rotate_confirm">इससे आपकी वर्तमान की अमान्य हो जाएगी। पुरानी की उपयोग करने वाला कोई भी SDK अपडेट होने तक काम करना बंद कर देगा।</string>
+    <string name="error_load_api_key">API की लोड नहीं हो सकी</string>
+    <string name="error_rotate_api_key">API की रोटेट नहीं हो सकी</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">डेवलपर विकल्प</string>
+    <string name="simulation_mode">सिमुलेशन मोड</string>
+    <string name="simulation_mode_hint">नकली पोल और परिणाम उपयोग करें — कोई सर्वर आवश्यक नहीं</string>
+
+    <!-- Common actions -->
+    <string name="next">अगला</string>
+    <string name="rotate">रोटेट</string>
+    <string name="loading">लोड हो रहा है…</string>
+    <string name="show_password">पासवर्ड दिखाएं</string>
+    <string name="hide_password">पासवर्ड छुपाएं</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">सक्रियण तिथि</string>
+    <string name="picker_activation_date_time">सक्रियण तिथि और समय</string>
+    <string name="picker_month">महीना</string>
+    <string name="picker_day">दिन</string>
+    <string name="picker_year">वर्ष</string>
+    <string name="picker_hour">घंटा</string>
+    <string name="picker_minute">मिनट</string>
+    <string name="month_1">जनवरी</string>
+    <string name="month_2">फ़रवरी</string>
+    <string name="month_3">मार्च</string>
+    <string name="month_4">अप्रैल</string>
+    <string name="month_5">मई</string>
+    <string name="month_6">जून</string>
+    <string name="month_7">जुलाई</string>
+    <string name="month_8">अगस्त</string>
+    <string name="month_9">सितंबर</string>
+    <string name="month_10">अक्टूबर</string>
+    <string name="month_11">नवंबर</string>
+    <string name="month_12">दिसंबर</string>
 
     <!-- Language names -->
     <string name="lang_en">अंग्रेज़ी</string>

@@ -40,6 +40,7 @@ import com.sobuu.ghostpoll.ui.IconArrowForward
 import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.archived_polls
 import ghostpoll.composeapp.generated.resources.back
+import ghostpoll.composeapp.generated.resources.by_language
 import ghostpoll.composeapp.generated.resources.flag_ar
 import ghostpoll.composeapp.generated.resources.flag_de
 import ghostpoll.composeapp.generated.resources.flag_en
@@ -146,11 +147,13 @@ fun ArchiveScreen(viewModel: ArchiveViewModel, onBack: () -> Unit) {
 @Composable
 private fun ArchivedPollCard(entry: ArchivedEntry) {
     val poll = entry.poll
-    val results = entry.results
+    val resultMap = entry.results.results          // Map<option_text, total_count>
+    val byLanguage = entry.results.byLanguage      // Map<lang_code, total_count>
     val translation = poll.translations.firstOrNull()
     val options = translation?.options ?: emptyList()
-    val maxCount = results.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-    val hasResults = results.isNotEmpty()
+    val maxCount = resultMap.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+    val hasResults = resultMap.isNotEmpty()
+    val isMultilingual = poll.translations.size > 1
 
     val typeBg = if (poll.multipleChoice) Color(0xFFEDE9FE) else Color(0xFFFFF7ED)
     val typeText = if (poll.multipleChoice) Color(0xFF5B21B6) else Color(0xFF92400E)
@@ -206,7 +209,7 @@ private fun ArchivedPollCard(entry: ArchivedEntry) {
             }
             Column(modifier = Modifier.weight(1f)) {
                 options.forEachIndexed { index, option ->
-                    val count = results[option] ?: 0
+                    val count = resultMap[option] ?: 0
                     val fraction = (count.toFloat() / maxCount).coerceIn(0.05f, 1f)
                     val color = optionColors[index % optionColors.size]
                     Box(
@@ -235,13 +238,48 @@ private fun ArchivedPollCard(entry: ArchivedEntry) {
         }
 
         if (hasResults) {
-            val total = results.values.sum()
+            val total = resultMap.values.sum()
             Text(
                 text = "${stringResource(Res.string.total_responses)}: $total",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 modifier = Modifier.padding(top = 4.dp)
             )
+
+            // Language breakdown — shown only for multilingual polls
+            if (isMultilingual && byLanguage.size > 1) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(Res.string.by_language),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    byLanguage.entries
+                        .sortedByDescending { it.value }
+                        .forEach { (lang, count) ->
+                            val pct = if (total > 0) (count * 100 / total) else 0
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(languageFlag(lang)),
+                                    contentDescription = lang,
+                                    modifier = Modifier
+                                        .size(width = 18.dp, height = 12.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                )
+                                Text(
+                                    text = "$lang $count ($pct%)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                                )
+                            }
+                        }
+                }
+            }
         }
     }
 }
@@ -287,7 +325,7 @@ private fun PaginationBar(viewModel: ArchiveViewModel) {
                             else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f),
                             shape = RoundedCornerShape(6.dp)
                         )
-                        .clickable { viewModel.setPageSize(size) }
+                        .clickable { viewModel.changePageSize(size) }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center

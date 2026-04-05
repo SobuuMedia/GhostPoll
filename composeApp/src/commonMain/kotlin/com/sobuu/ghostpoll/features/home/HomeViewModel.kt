@@ -11,6 +11,7 @@ import com.sobuu.ghostpoll.ArchiveStore
 import com.sobuu.ghostpoll.FakeData
 import com.sobuu.ghostpoll.Poll
 import com.sobuu.ghostpoll.PollClient
+import com.sobuu.ghostpoll.PollResults
 import com.sobuu.ghostpoll.SimulationConfig
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -29,15 +30,15 @@ class HomeViewModel : ViewModel() {
     var isLoading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
 
-    // pollId → Map<answer, count>
-    val results = mutableStateMapOf<String, Map<String, Int>>()
+    // pollId → full PollResults (includes byLanguage and resultsByLanguage breakdowns)
+    val results = mutableStateMapOf<String, PollResults>()
 
     val scheduledPolls get() = polls.filter { it.status == "scheduled" }
     val activePolls get() = polls.filter { it.status == "active" }
     val finishedPolls get() = polls.filter { it.status == "finished" && !ArchiveStore.isArchived(it.id) }
 
     fun archivePoll(poll: Poll) {
-        ArchiveStore.archive(poll, results[poll.id] ?: emptyMap())
+        ArchiveStore.archive(poll, results[poll.id] ?: PollResults(poll.id, emptyMap()))
     }
 
     init {
@@ -58,15 +59,14 @@ class HomeViewModel : ViewModel() {
                 if (SimulationConfig.isEnabled) {
                     polls = FakeData.polls
                     results.clear()
-                    results.putAll(FakeData.results)
+                    results.putAll(FakeData.results)  // Map<String, PollResults>
                 } else {
                     polls = PollClient.fetchAdminPolls()
                     results.clear()
                     polls.filter { it.status != "scheduled" }.forEach { poll ->
                         launch {
                             try {
-                                val r = PollClient.getPollResults(poll.id)
-                                results[poll.id] = r.results
+                                results[poll.id] = PollClient.getPollResults(poll.id)
                             } catch (_: Exception) {
                             }
                         }

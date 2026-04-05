@@ -69,6 +69,48 @@
     <!-- Settings -->
     <string name="settings">الإعدادات</string>
     <string name="settings_language">لغة لوحة التحكم</string>
+    <string name="settings_api_key">مفتاح API</string>
+    <string name="settings_api_key_hint">استخدم هذا المفتاح في SDK للمصادقة مع خادم GhostPoll الخاص بك.</string>
+    <string name="api_key_copy">نسخ</string>
+    <string name="api_key_copied">تم النسخ!</string>
+    <string name="api_key_rotate">تدوير المفتاح…</string>
+    <string name="api_key_rotate_title">تدوير مفتاح API؟</string>
+    <string name="api_key_rotate_confirm">سيؤدي هذا إلى إبطال مفتاحك الحالي. سيتوقف أي SDK يستخدم المفتاح القديم عن العمل حتى يتم تحديثه.</string>
+    <string name="error_load_api_key">تعذّر تحميل مفتاح API</string>
+    <string name="error_rotate_api_key">تعذّر تدوير مفتاح API</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">خيارات المطور</string>
+    <string name="simulation_mode">وضع المحاكاة</string>
+    <string name="simulation_mode_hint">استخدم استطلاعات ونتائج وهمية — لا يلزم وجود خادم</string>
+
+    <!-- Common actions -->
+    <string name="next">التالي</string>
+    <string name="rotate">تدوير</string>
+    <string name="loading">جارٍ التحميل…</string>
+    <string name="show_password">إظهار كلمة المرور</string>
+    <string name="hide_password">إخفاء كلمة المرور</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">تاريخ التفعيل</string>
+    <string name="picker_activation_date_time">تاريخ ووقت التفعيل</string>
+    <string name="picker_month">الشهر</string>
+    <string name="picker_day">اليوم</string>
+    <string name="picker_year">السنة</string>
+    <string name="picker_hour">الساعة</string>
+    <string name="picker_minute">الدقيقة</string>
+    <string name="month_1">يناير</string>
+    <string name="month_2">فبراير</string>
+    <string name="month_3">مارس</string>
+    <string name="month_4">أبريل</string>
+    <string name="month_5">مايو</string>
+    <string name="month_6">يونيو</string>
+    <string name="month_7">يوليو</string>
+    <string name="month_8">أغسطس</string>
+    <string name="month_9">سبتمبر</string>
+    <string name="month_10">أكتوبر</string>
+    <string name="month_11">نوفمبر</string>
+    <string name="month_12">ديسمبر</string>
 
     <!-- Language names -->
     <string name="lang_en">الإنجليزية</string>

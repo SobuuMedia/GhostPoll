@@ -3,8 +3,8 @@ package com.sobuu.ghostpoll
 import androidx.compose.runtime.mutableStateListOf
 import com.sobuu.ghostpoll.ArchiveStore.entries
 
-/** A poll together with its vote counts, kept in the archive. */
-data class ArchivedEntry(val poll: Poll, val results: Map<String, Int>)
+/** A poll together with its full vote results, kept in the archive. */
+data class ArchivedEntry(val poll: Poll, val results: PollResults)
 
 /**
  * In-memory store for archived finished polls.
@@ -15,7 +15,7 @@ data class ArchivedEntry(val poll: Poll, val results: Map<String, Int>)
 object ArchiveStore {
     val entries = mutableStateListOf<ArchivedEntry>()
 
-    fun archive(poll: Poll, results: Map<String, Int>) {
+    fun archive(poll: Poll, results: PollResults) {
         if (entries.none { it.poll.id == poll.id }) {
             entries.add(ArchivedEntry(poll, results))
         }

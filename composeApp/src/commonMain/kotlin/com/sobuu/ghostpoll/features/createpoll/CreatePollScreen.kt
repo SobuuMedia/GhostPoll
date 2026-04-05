@@ -57,6 +57,7 @@ import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.add_languages
 import ghostpoll.composeapp.generated.resources.answer_style
 import ghostpoll.composeapp.generated.resources.app_name
+import ghostpoll.composeapp.generated.resources.back
 import ghostpoll.composeapp.generated.resources.cancel
 import ghostpoll.composeapp.generated.resources.duration_1d
 import ghostpoll.composeapp.generated.resources.duration_1h
@@ -87,9 +88,29 @@ import ghostpoll.composeapp.generated.resources.lang_ja
 import ghostpoll.composeapp.generated.resources.lang_ko
 import ghostpoll.composeapp.generated.resources.lang_pt
 import ghostpoll.composeapp.generated.resources.lang_zh
+import ghostpoll.composeapp.generated.resources.month_1
+import ghostpoll.composeapp.generated.resources.month_10
+import ghostpoll.composeapp.generated.resources.month_11
+import ghostpoll.composeapp.generated.resources.month_12
+import ghostpoll.composeapp.generated.resources.month_2
+import ghostpoll.composeapp.generated.resources.month_3
+import ghostpoll.composeapp.generated.resources.month_4
+import ghostpoll.composeapp.generated.resources.month_5
+import ghostpoll.composeapp.generated.resources.month_6
+import ghostpoll.composeapp.generated.resources.month_7
+import ghostpoll.composeapp.generated.resources.month_8
+import ghostpoll.composeapp.generated.resources.month_9
 import ghostpoll.composeapp.generated.resources.multiple_choice
 import ghostpoll.composeapp.generated.resources.multiple_choice_hint
+import ghostpoll.composeapp.generated.resources.next
 import ghostpoll.composeapp.generated.resources.option_placeholder
+import ghostpoll.composeapp.generated.resources.picker_activation_date
+import ghostpoll.composeapp.generated.resources.picker_activation_date_time
+import ghostpoll.composeapp.generated.resources.picker_day
+import ghostpoll.composeapp.generated.resources.picker_hour
+import ghostpoll.composeapp.generated.resources.picker_minute
+import ghostpoll.composeapp.generated.resources.picker_month
+import ghostpoll.composeapp.generated.resources.picker_year
 import ghostpoll.composeapp.generated.resources.poll_duration
 import ghostpoll.composeapp.generated.resources.poll_duration_hint
 import ghostpoll.composeapp.generated.resources.poll_language_hint
@@ -160,10 +181,20 @@ private fun daysInMonth(year: Int, month: Int): Int = when (month) {
     else -> 30
 }
 
+@Composable
 private fun monthName(m: Int): String = when (m) {
-    1 -> "January"; 2 -> "February"; 3 -> "March"; 4 -> "April"
-    5 -> "May"; 6 -> "June"; 7 -> "July"; 8 -> "August"
-    9 -> "September"; 10 -> "October"; 11 -> "November"; else -> "December"
+    1 -> stringResource(Res.string.month_1)
+    2 -> stringResource(Res.string.month_2)
+    3 -> stringResource(Res.string.month_3)
+    4 -> stringResource(Res.string.month_4)
+    5 -> stringResource(Res.string.month_5)
+    6 -> stringResource(Res.string.month_6)
+    7 -> stringResource(Res.string.month_7)
+    8 -> stringResource(Res.string.month_8)
+    9 -> stringResource(Res.string.month_9)
+    10 -> stringResource(Res.string.month_10)
+    11 -> stringResource(Res.string.month_11)
+    else -> stringResource(Res.string.month_12)
 }
 
 /**
@@ -259,7 +290,8 @@ private fun ScheduleDateTimeOverlay(
                     if (step == 0) {
                         // ── Step 0: Date ─────────────────────────────────
                         Text(
-                            "Activation date", style = MaterialTheme.typography.labelSmall,
+                            stringResource(Res.string.picker_activation_date),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                         )
                         Text(
@@ -269,19 +301,19 @@ private fun ScheduleDateTimeOverlay(
                         HorizontalDivider()
 
                         PickerStepper(
-                            label = "Month",
+                            label = stringResource(Res.string.picker_month),
                             value = monthName(month),
                             onPrev = { month = if (month > 1) month - 1 else 12 },
                             onNext = { month = if (month < 12) month + 1 else 1 }
                         )
                         PickerStepper(
-                            label = "Day",
+                            label = stringResource(Res.string.picker_day),
                             value = day.toString().padStart(2, '0'),
                             onPrev = { day = if (day > 1) day - 1 else daysInMonth(year, month) },
                             onNext = { day = if (day < daysInMonth(year, month)) day + 1 else 1 }
                         )
                         PickerStepper(
-                            label = "Year",
+                            label = stringResource(Res.string.picker_year),
                             value = year.toString(),
                             onPrev = { if (year > now.year) year-- },
                             onNext = { if (year < now.year + 5) year++ }
@@ -295,17 +327,17 @@ private fun ScheduleDateTimeOverlay(
                             TextButton(
                                 onClick = onDismiss,
                                 modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                            ) { Text("Cancel") }
+                            ) { Text(stringResource(Res.string.cancel)) }
                             Spacer(Modifier.width(4.dp))
                             TextButton(
                                 onClick = { step = 1 },
                                 modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                            ) { Text("Next") }
+                            ) { Text(stringResource(Res.string.next)) }
                         }
                     } else {
                         // ── Step 1: Time ─────────────────────────────────
                         Text(
-                            "Activation date & time",
+                            stringResource(Res.string.picker_activation_date_time),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                         )
@@ -319,14 +351,14 @@ private fun ScheduleDateTimeOverlay(
                         HorizontalDivider()
 
                         PickerStepper(
-                            label = "Hour",
+                            label = stringResource(Res.string.picker_hour),
                             value = hour.toString().padStart(2, '0'),
                             onPrev = { hour = (hour + 23) % 24 },
                             onNext = { hour = (hour + 1) % 24 }
                         )
                         val minuteSteps = 60 / 5
                         PickerStepper(
-                            label = "Minute",
+                            label = stringResource(Res.string.picker_minute),
                             value = minute.toString().padStart(2, '0'),
                             onPrev = {
                                 minute = ((minute / 5 + minuteSteps - 1) % minuteSteps) * 5
@@ -342,7 +374,7 @@ private fun ScheduleDateTimeOverlay(
                             TextButton(
                                 onClick = { step = 0 },
                                 modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                            ) { Text("Back") }
+                            ) { Text(stringResource(Res.string.back)) }
                             Spacer(Modifier.width(4.dp))
                             TextButton(
                                 onClick = {

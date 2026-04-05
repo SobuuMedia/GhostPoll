@@ -19,7 +19,7 @@ struct GhostPollModifier: ViewModifier {
             .presentationDetents([.medium, .large])
         }
         .task {
-            activePoll = await GhostPoll.shared.fetchActivePoll()
+            activePoll = try? await GhostPoll.shared.fetchActivePoll()
         }
     }
 }

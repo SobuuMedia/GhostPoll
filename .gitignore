@@ -17,3 +17,11 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+
+# Website (Next.js)
+website/.env
+website/.env.local
+website/.next/
+
+# PHP hosting — track source files, but never commit real credentials
+php-hosting/config.php

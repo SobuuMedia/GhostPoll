@@ -2,10 +2,10 @@ package com.ghostpoll.sdk
 
 internal actual class SeenPollsStore actual constructor() : SeenPollsStoreContract {
 
-    override fun hasSeenPoll(pollId: String): Boolean =
+    actual override fun hasSeenPoll(pollId: String): Boolean =
         getLocalStorageItem("ghostpoll_seen_$pollId") != null
 
-    override fun markAsSeen(pollId: String) {
+    actual override fun markAsSeen(pollId: String) {
         setLocalStorageItem("ghostpoll_seen_$pollId", "1")
     }
 }

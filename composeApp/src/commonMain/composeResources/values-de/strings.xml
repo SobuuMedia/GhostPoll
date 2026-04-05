@@ -69,6 +69,48 @@
     <!-- Settings -->
     <string name="settings">Einstellungen</string>
     <string name="settings_language">Dashboard-Sprache</string>
+    <string name="settings_api_key">API-Schlüssel</string>
+    <string name="settings_api_key_hint">Verwende diesen Schlüssel im SDK, um dich bei deinem GhostPoll-Server zu authentifizieren.</string>
+    <string name="api_key_copy">Kopieren</string>
+    <string name="api_key_copied">Kopiert!</string>
+    <string name="api_key_rotate">Schlüssel erneuern…</string>
+    <string name="api_key_rotate_title">API-Schlüssel erneuern?</string>
+    <string name="api_key_rotate_confirm">Dadurch wird dein aktueller Schlüssel ungültig. Jedes SDK, das den alten Schlüssel verwendet, hört auf zu funktionieren, bis es aktualisiert wird.</string>
+    <string name="error_load_api_key">API-Schlüssel konnte nicht geladen werden</string>
+    <string name="error_rotate_api_key">API-Schlüssel konnte nicht erneuert werden</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">Entwickleroptionen</string>
+    <string name="simulation_mode">Simulationsmodus</string>
+    <string name="simulation_mode_hint">Verwendet gefälschte Umfragen und Ergebnisse — kein Server erforderlich</string>
+
+    <!-- Common actions -->
+    <string name="next">Weiter</string>
+    <string name="rotate">Erneuern</string>
+    <string name="loading">Laden…</string>
+    <string name="show_password">Passwort anzeigen</string>
+    <string name="hide_password">Passwort verbergen</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">Aktivierungsdatum</string>
+    <string name="picker_activation_date_time">Aktivierungsdatum und -uhrzeit</string>
+    <string name="picker_month">Monat</string>
+    <string name="picker_day">Tag</string>
+    <string name="picker_year">Jahr</string>
+    <string name="picker_hour">Stunde</string>
+    <string name="picker_minute">Minute</string>
+    <string name="month_1">Januar</string>
+    <string name="month_2">Februar</string>
+    <string name="month_3">März</string>
+    <string name="month_4">April</string>
+    <string name="month_5">Mai</string>
+    <string name="month_6">Juni</string>
+    <string name="month_7">Juli</string>
+    <string name="month_8">August</string>
+    <string name="month_9">September</string>
+    <string name="month_10">Oktober</string>
+    <string name="month_11">November</string>
+    <string name="month_12">Dezember</string>
 
     <!-- Language names -->
     <string name="lang_en">Englisch</string>

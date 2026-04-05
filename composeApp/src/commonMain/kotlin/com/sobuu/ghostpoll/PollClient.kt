@@ -61,9 +61,17 @@ data class CreatePollRequest(
     val multipleChoice: Boolean = true
 )
 
-/** Aggregated vote counts for a poll. */
+/** Aggregated vote counts for a poll, with optional per-language breakdown. */
 @Serializable
-data class PollResults(val pollId: String, val results: Map<String, Int>)
+data class PollResults(
+    val pollId: String,
+    /** Total count per option text (summed across all languages). */
+    val results: Map<String, Int>,
+    /** Total responses per language code (e.g. "en" → 142). */
+    val byLanguage: Map<String, Int> = emptyMap(),
+    /** For each option text: how many respondents in each language chose it. */
+    val resultsByLanguage: Map<String, Map<String, Int>> = emptyMap()
+)
 
 @Serializable
 private data class SubmitResponseRequest(
@@ -74,6 +82,13 @@ private data class SubmitResponseRequest(
 
 /** Thrown by [PollClient.login] when the server returns HTTP 401. */
 class InvalidCredentialsException : Exception("Invalid credentials")
+
+/** The project API key returned by the admin endpoints. */
+@Serializable
+data class ApiKeyResponse(val key: String)
+
+/** Selects which server implementation the dashboard and SDK talk to. */
+enum class ServerBackend { KTOR, PHP }
 
 // ---------------------------------------------------------------------------
 // HTTP client singleton
@@ -104,8 +119,27 @@ class InvalidCredentialsException : Exception("Invalid credentials")
  */
 object PollClient {
 
-    /** Base URL of the GhostPoll backend. Override for staging / production deployments. */
-    const val BASE_URL = "http://localhost:9000"
+    // -----------------------------------------------------------------------
+    // Backend selection
+    // Change ACTIVE_BACKEND to switch between the Ktor/Docker server and the
+    // PHP shared-hosting server. See SETUP.md §11 for details.
+    // -----------------------------------------------------------------------
+
+    /** Active server backend. Change this constant to switch backends. */
+    val ACTIVE_BACKEND = ServerBackend.PHP
+
+    /** URL used when ACTIVE_BACKEND == ServerBackend.KTOR (local or Docker). */
+    private const val KTOR_BASE_URL = "http://localhost:8081"
+
+    /** URL used when ACTIVE_BACKEND == ServerBackend.PHP (shared hosting). */
+    private const val PHP_BASE_URL = "https://ghostpoll.getsobuu.com"
+
+    /** Resolved base URL for the active backend. */
+    val BASE_URL: String = when (ACTIVE_BACKEND) {
+        ServerBackend.KTOR -> KTOR_BASE_URL
+        ServerBackend.PHP -> PHP_BASE_URL
+    }
+
 
     private var _client: HttpClient? = null
     private val client: HttpClient
@@ -228,6 +262,26 @@ object PollClient {
             setBody(SubmitResponseRequest(pollId, answer, language))
         }
     }
+
+    /**
+     * Fetches the project API key (admin endpoint).
+     * Requires a valid [token].
+     */
+    suspend fun getApiKey(): ApiKeyResponse =
+        client.get("$BASE_URL/admin/api-key") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }.body()
+
+    /**
+     * Rotates the project API key (admin endpoint).
+     * Requires a valid [token].
+     *
+     * @return [ApiKeyResponse] containing the newly generated key.
+     */
+    suspend fun rotateApiKey(): ApiKeyResponse =
+        client.post("$BASE_URL/admin/api-key/rotate") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }.body()
 
     /** Clears the in-memory session token (call on logout). */
     fun clearToken() {

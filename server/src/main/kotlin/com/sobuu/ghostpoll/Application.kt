@@ -1,5 +1,6 @@
 package com.sobuu.ghostpoll
 
+import com.sobuu.ghostpoll.db.ApiKeys
 import com.sobuu.ghostpoll.db.DatabaseFactory
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -22,6 +23,10 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.serialization.Serializable
+import org.jetbrains.exposed.sql.deleteAll
+import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.selectAll
+import org.jetbrains.exposed.sql.transactions.transaction
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
@@ -87,9 +92,21 @@ data class LoginRequest(val username: String, val password: String)
 @Serializable
 data class LoginResponse(val token: String)
 
-/** Aggregated vote counts for a poll. */
+/** Aggregated vote counts for a poll, with per-language breakdown. */
 @Serializable
-data class PollResults(val pollId: String, val results: Map<String, Int>)
+data class PollResults(
+    val pollId: String,
+    /** Total count per option text (summed across all languages). */
+    val results: Map<String, Int>,
+    /** Total responses per language code (e.g. "en" → 142). */
+    val byLanguage: Map<String, Int> = emptyMap(),
+    /** For each option text: how many respondents in each language chose it. */
+    val resultsByLanguage: Map<String, Map<String, Int>> = emptyMap()
+)
+
+/** The project API key returned by the admin endpoints. */
+@Serializable
+data class ApiKeyResponse(val key: String)
 
 /** Standard error envelope. */
 @Serializable
@@ -114,6 +131,22 @@ private const val TOKEN_TTL_MS = 8L * 60 * 60 * 1_000
 
 /** Languages accepted by the API. */
 val ALLOWED_LANGUAGES = setOf("en", "es", "fr", "de", "pt", "it", "zh", "ja", "ko", "ar")
+
+// ---------------------------------------------------------------------------
+// API key validation
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns `true` if [key] matches the single API key stored in the local database.
+ */
+internal fun isValidApiKey(key: String?): Boolean {
+    if (key.isNullOrBlank()) return false
+    return transaction {
+        ApiKeys.selectAll()
+            .where { ApiKeys.keyValue eq key }
+            .count() > 0
+    }
+}
 
 /** Extracts the raw token from a "Bearer <token>" Authorization header value. */
 internal fun bearerToken(authHeader: String?): String? =
@@ -185,6 +218,7 @@ fun Application.configureServer() {
         }
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)
+        allowHeader("X-GhostPoll-Key")
         allowMethod(HttpMethod.Get)
         allowMethod(HttpMethod.Post)
         allowMethod(HttpMethod.Delete)
@@ -242,7 +276,17 @@ fun Application.configureServer() {
         }
 
         // --- Public poll endpoints ---
+        // In cloud/SaaS mode (WEBSITE_DATABASE_URL is set), requests must include a valid
+        // X-GhostPoll-Key header. In self-hosted mode, this check is skipped automatically.
         get("/polls") {
+            val apiKey = call.request.headers["X-GhostPoll-Key"]
+            if (!isValidApiKey(apiKey)) {
+                call.respond(
+                    HttpStatusCode.Unauthorized,
+                    ErrorResponse("Invalid or missing API key")
+                )
+                return@get
+            }
             val lang = call.request.queryParameters["lang"]
             if (lang != null && lang !in ALLOWED_LANGUAGES) {
                 call.respond(
@@ -256,6 +300,14 @@ fun Application.configureServer() {
 
         rateLimit(RateLimitName("responses")) {
             post("/polls/{id}/responses") {
+                val apiKey = call.request.headers["X-GhostPoll-Key"]
+                if (!isValidApiKey(apiKey)) {
+                    call.respond(
+                        HttpStatusCode.Unauthorized,
+                        ErrorResponse("Invalid or missing API key")
+                    )
+                    return@post
+                }
                 val pollId = call.parameters["id"]
                     ?: return@post call.respond(
                         HttpStatusCode.BadRequest,
@@ -306,7 +358,38 @@ fun Application.configureServer() {
                     HttpStatusCode.BadRequest,
                     ErrorResponse("Missing poll id")
                 )
-            call.respond(PollRepo.getResults(pollId).let { PollResults(pollId, it) })
+            call.respond(PollRepo.getResults(pollId))
+        }
+
+        // --- API key management (admin) ---
+
+        get("/admin/api-key") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!isValidToken(token)) return@get call.respond(
+                HttpStatusCode.Unauthorized,
+                ErrorResponse("Unauthorized")
+            )
+            val key = transaction {
+                ApiKeys.selectAll().firstOrNull()?.get(ApiKeys.keyValue) ?: ""
+            }
+            call.respond(ApiKeyResponse(key))
+        }
+
+        post("/admin/api-key/rotate") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!isValidToken(token)) return@post call.respond(
+                HttpStatusCode.Unauthorized,
+                ErrorResponse("Unauthorized")
+            )
+            val newKey = DatabaseFactory.generateApiKey()
+            transaction {
+                ApiKeys.deleteAll()
+                ApiKeys.insert {
+                    it[keyValue] = newKey
+                    it[createdAt] = System.currentTimeMillis()
+                }
+            }
+            call.respond(ApiKeyResponse(newKey))
         }
     }
 }

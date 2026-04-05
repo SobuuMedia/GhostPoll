@@ -1,0 +1,119 @@
+export const metadata = { title: "Self-hosting — GhostPoll Docs" }
+
+# Self-hosting GhostPoll (Docker)
+
+GhostPoll is designed to be self-hosted. You need Docker and a reverse proxy (nginx, Caddy, Traefik) to expose it publicly over HTTPS.
+
+## Prerequisites
+
+| Tool | Minimum version |
+|---|---|
+| Docker | 24 |
+| Docker Compose | v2 |
+
+## Quick start
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/sobuu/ghostpoll.git
+cd ghostpoll
+```
+
+### 2. Build the admin dashboard
+
+The admin dashboard is a Compose Multiplatform WASM app. Build it once:
+
+```bash
+./scripts/build-dashboard.sh
+```
+
+This outputs static files to `composeApp/build/dist/wasmJs/productionExecutable/`.
+
+### 3. Configure environment variables
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env`:
+
+```env
+ADMIN_USERNAME=your-admin-username
+ADMIN_PASSWORD=a-strong-password
+ALLOWED_ORIGIN=https://polls.example.com
+```
+
+> Change the credentials before exposing the server publicly.
+
+### 4. Start
+
+```bash
+docker compose up -d
+```
+
+Open `http://localhost` (port 80) to access the admin dashboard.
+
+## With PostgreSQL
+
+For production workloads, use PostgreSQL instead of SQLite:
+
+```bash
+# Add to .env:
+POSTGRES_DB=ghostpoll
+POSTGRES_USER=ghostpoll
+POSTGRES_PASSWORD=your-db-password
+
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+```
+
+## HTTPS / Reverse proxy
+
+The server does not terminate TLS itself. Put it behind Caddy, nginx, or Traefik.
+
+**Caddy example:**
+
+```
+polls.example.com {
+    reverse_proxy localhost:80
+}
+```
+
+Caddy automatically provisions a Let's Encrypt certificate.
+
+## Pre-built Docker image
+
+Skip the build step by pulling the pre-built image:
+
+```bash
+docker pull ghcr.io/sobuu/ghostpoll:latest
+```
+
+Replace the `build: .` line in `docker-compose.yml` with `image: ghcr.io/sobuu/ghostpoll:latest`.
+
+## Environment variable reference
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `ADMIN_USERNAME` | Yes | `admin` | Admin dashboard username |
+| `ADMIN_PASSWORD` | Yes | `changeme` | Admin dashboard password |
+| `ALLOWED_ORIGIN` | Yes | `http://localhost` | Allowed CORS origin |
+| `DATABASE_PATH` | No | `/data/ghostpoll.db` | SQLite file path |
+| `DATABASE_URL` | No | — | PostgreSQL JDBC URL (overrides SQLite) |
+| `WEBSITE_DATABASE_URL` | No | — | Website DB URL for API key validation (cloud mode only) |
+
+## Health check
+
+```bash
+curl http://localhost:8081/health
+# → {"status":"ok"}
+```
+
+## Updating
+
+```bash
+git pull
+./scripts/build-dashboard.sh        # if dashboard changed
+docker compose build
+docker compose up -d
+```

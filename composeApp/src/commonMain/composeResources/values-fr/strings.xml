@@ -69,6 +69,48 @@
     <!-- Settings -->
     <string name="settings">Paramètres</string>
     <string name="settings_language">Langue du tableau de bord</string>
+    <string name="settings_api_key">Clé API</string>
+    <string name="settings_api_key_hint">Utilisez cette clé dans le SDK pour vous authentifier auprès de votre serveur GhostPoll.</string>
+    <string name="api_key_copy">Copier</string>
+    <string name="api_key_copied">Copié !</string>
+    <string name="api_key_rotate">Rotation de la clé…</string>
+    <string name="api_key_rotate_title">Rotation de la clé API ?</string>
+    <string name="api_key_rotate_confirm">Cela invalidera votre clé actuelle. Tout SDK utilisant l\'ancienne clé cessera de fonctionner jusqu\'à la mise à jour.</string>
+    <string name="error_load_api_key">Impossible de charger la clé API</string>
+    <string name="error_rotate_api_key">Impossible de faire la rotation de la clé API</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">Options développeur</string>
+    <string name="simulation_mode">Mode simulation</string>
+    <string name="simulation_mode_hint">Utilise des sondages et résultats fictifs — aucun serveur requis</string>
+
+    <!-- Common actions -->
+    <string name="next">Suivant</string>
+    <string name="rotate">Rotation</string>
+    <string name="loading">Chargement…</string>
+    <string name="show_password">Afficher le mot de passe</string>
+    <string name="hide_password">Masquer le mot de passe</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">Date d\'activation</string>
+    <string name="picker_activation_date_time">Date et heure d\'activation</string>
+    <string name="picker_month">Mois</string>
+    <string name="picker_day">Jour</string>
+    <string name="picker_year">Année</string>
+    <string name="picker_hour">Heure</string>
+    <string name="picker_minute">Minute</string>
+    <string name="month_1">Janvier</string>
+    <string name="month_2">Février</string>
+    <string name="month_3">Mars</string>
+    <string name="month_4">Avril</string>
+    <string name="month_5">Mai</string>
+    <string name="month_6">Juin</string>
+    <string name="month_7">Juillet</string>
+    <string name="month_8">Août</string>
+    <string name="month_9">Septembre</string>
+    <string name="month_10">Octobre</string>
+    <string name="month_11">Novembre</string>
+    <string name="month_12">Décembre</string>
 
     <!-- Language names -->
     <string name="lang_en">Anglais</string>

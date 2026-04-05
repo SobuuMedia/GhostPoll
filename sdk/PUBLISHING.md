@@ -8,15 +8,16 @@ Internal reference for building, testing, and releasing each SDK to its distribu
 
 1. [SDK overview](#sdk-overview)
 2. [Prerequisites](#prerequisites)
-3. [Building locally](#building-locally)
-4. [Running tests](#running-tests)
-5. [Releasing — step by step](#releasing--step-by-step)
-6. [KMP SDK → Maven Central](#kmp-sdk--maven-central)
-7. [iOS SDK → Swift Package Manager](#ios-sdk--swift-package-manager)
-8. [JS/WASM SDK → npm](#jswasm-sdk--npm)
-9. [One-time account setup](#one-time-account-setup)
-10. [GitHub Actions secrets reference](#github-actions-secrets-reference)
-11. [Troubleshooting](#troubleshooting)
+3. [Local development / testing](#local-development--testing)
+4. [Building locally](#building-locally)
+5. [Running tests](#running-tests)
+6. [Releasing — step by step](#releasing--step-by-step)
+7. [KMP SDK → Maven Central](#kmp-sdk--maven-central)
+8. [iOS SDK → Swift Package Manager](#ios-sdk--swift-package-manager)
+9. [JS/WASM SDK → npm](#jswasm-sdk--npm)
+10. [One-time account setup](#one-time-account-setup)
+11. [GitHub Actions secrets reference](#github-actions-secrets-reference)
+12. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -52,6 +53,89 @@ See [One-time account setup](#one-time-account-setup) for details on creating th
 - Sonatype OSSRH account (Maven Central)
 - npm account
 - GitHub account with push access to `sobuu/ghostpoll` and `sobuu/ghostpoll-ios`
+
+---
+
+## Local development / testing
+
+Use these workflows when you want to test the SDK from another project on the same machine
+**without** going through Maven Central, npm, or SPM.
+
+### KMP / Android / JVM — Gradle composite build (recommended)
+
+Add an `includeBuild` block in the **consuming project's** `settings.gradle.kts`:
+
+```kotlin
+includeBuild("/absolute/path/to/GhostPoll") {
+    dependencySubstitution {
+        substitute(module("com.ghostpoll:sdk")).using(project(":sdk"))
+    }
+}
+```
+
+Gradle picks up local source changes on every build — no publish step required.
+
+### KMP / Android / JVM — `publishToMavenLocal`
+
+```bash
+# In the GhostPoll root — repeat after each SDK change
+./gradlew :sdk:publishToMavenLocal
+```
+
+In the consuming project:
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositories {
+        mavenLocal()   // must be first
+        mavenCentral()
+    }
+}
+
+// module build.gradle.kts
+dependencies {
+    implementation("com.ghostpoll:sdk:0.1.0-SNAPSHOT")
+}
+```
+
+> **Note** You do not need GPG signing for `publishToMavenLocal`.
+
+### iOS Swift SDK — local path
+
+Replace the remote URL in the consuming project's `Package.swift`:
+
+```swift
+dependencies: [
+    .package(path: "/absolute/path/to/GhostPoll/ghostpoll-ios-sdk")
+],
+targets: [
+    .target(
+        name: "MyApp",
+        dependencies: [.product(name: "GhostPoll", package: "ghostpoll-ios-sdk")]
+    )
+]
+```
+
+In Xcode: **File → Add Package Dependencies… → Add Local…** and navigate to
+`ghostpoll-ios-sdk/`.
+
+### JS/WASM — npm link
+
+```bash
+# Build the JS bundle
+./gradlew :sdk:jsBrowserProductionLibraryDistribution
+
+# Register a global symlink for the package
+cd sdk/build/dist/js/productionLibrary
+npm link
+
+# In your consuming project, use the symlink instead of the registry package
+cd /path/to/your/project
+npm link @ghostpoll/sdk
+```
+
+Remove the link later with `npm unlink @ghostpoll/sdk` in your project.
 
 ---
 

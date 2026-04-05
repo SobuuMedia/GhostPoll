@@ -37,8 +37,10 @@ import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.error_empty_fields
 import ghostpoll.composeapp.generated.resources.error_invalid_credentials
 import ghostpoll.composeapp.generated.resources.error_network
+import ghostpoll.composeapp.generated.resources.hide_password
 import ghostpoll.composeapp.generated.resources.login
 import ghostpoll.composeapp.generated.resources.password
+import ghostpoll.composeapp.generated.resources.show_password
 import ghostpoll.composeapp.generated.resources.username
 import org.jetbrains.compose.resources.stringResource
 
@@ -103,7 +105,9 @@ fun LoginForm(
                 ) {
                     Icon(
                         imageVector = if (showPassword) IconVisibilityOff else IconVisibility,
-                        contentDescription = if (showPassword) "Hide password" else "Show password"
+                        contentDescription = if (showPassword) stringResource(Res.string.hide_password) else stringResource(
+                            Res.string.show_password
+                        )
                     )
                 }
             },

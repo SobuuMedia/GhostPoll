@@ -6,4 +6,4 @@ package com.sobuu.ghostpoll
  * Because this is a `const val`, the Kotlin compiler eliminates every
  * `if (IS_DEV_MODE)` branch at compile time when the value is `false`.
  */
-const val IS_DEV_MODE = true
+const val IS_DEV_MODE = false

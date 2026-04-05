@@ -11,9 +11,9 @@ internal actual class SeenPollsStore actual constructor() : SeenPollsStoreContra
                         "Call GhostPoll.init(context, serverUrl) before using the SDK on Android."
             )
 
-    override fun hasSeenPoll(pollId: String): Boolean = prefs.getBoolean(pollId, false)
+    actual override fun hasSeenPoll(pollId: String): Boolean = prefs.getBoolean(pollId, false)
 
-    override fun markAsSeen(pollId: String) {
+    actual override fun markAsSeen(pollId: String) {
         prefs.edit().putBoolean(pollId, true).apply()
     }
 }

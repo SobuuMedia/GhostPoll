@@ -1,0 +1,466 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db.php';
+
+// ---------------------------------------------------------------------------
+// Global exception handler — prevents PDO/internal errors leaking to the client
+// ---------------------------------------------------------------------------
+
+set_exception_handler(function (Throwable $e): void {
+    if (!headers_sent()) {
+        http_response_code(500);
+        // TODO: remove before going to production
+        echo json_encode([
+            'error' => 'Internal server error',
+            'debug' => get_class($e) . ': ' . $e->getMessage(),
+            'file'  => basename($e->getFile()) . ':' . $e->getLine(),
+        ]);
+    }
+    exit;
+});
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
+const TOKEN_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours in ms
+
+const ALLOWED_LANGUAGES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja', 'ko', 'ar'];
+
+// ---------------------------------------------------------------------------
+// Bootstrap: security headers on every response
+// ---------------------------------------------------------------------------
+
+header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('X-XSS-Protection: 1; mode=block');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Cache-Control: no-store');
+
+// CORS
+// WARNING: when ALLOWED_ORIGIN is null the API reflects any Origin back,
+// effectively allowing all origins. This is intentional for local development
+// only — set ALLOWED_ORIGIN in config.php before any public deployment.
+$origin = ALLOWED_ORIGIN;
+if ($origin !== null) {
+    header("Access-Control-Allow-Origin: $origin");
+    header('Vary: Origin');
+} else {
+    $requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '*';
+    header("Access-Control-Allow-Origin: $requestOrigin");
+    header('Vary: Origin');
+}
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
+
+// Pre-flight
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function json_out(int $status, mixed $data): never {
+    http_response_code($status);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function error_out(int $status, string $message): never {
+    json_out($status, ['error' => $message]);
+}
+
+function now_ms(): int {
+    return (int) round(microtime(true) * 1000);
+}
+
+/** Cryptographically secure random token for session use. */
+function secure_token(): string {
+    return bin2hex(random_bytes(32)); // 64 hex chars, 256 bits of entropy
+}
+
+/** Non-secret UUID v4 for poll IDs (does not need to be cryptographically secure). */
+function uuid(): string {
+    return sprintf(
+        '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
+        mt_rand(0, 0xffff), mt_rand(0, 0xffff),
+        mt_rand(0, 0xffff),
+        mt_rand(0, 0x0fff) | 0x4000,
+        mt_rand(0, 0x3fff) | 0x8000,
+        mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
+    );
+}
+
+const MAX_BODY_BYTES = 65536; // 64 KB — plenty for any valid poll payload
+
+function body(): array {
+    $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($len > MAX_BODY_BYTES) error_out(413, 'Request body too large');
+    $raw = file_get_contents('php://input', length: MAX_BODY_BYTES + 1);
+    if ($raw === '' || $raw === false) return [];
+    if (strlen($raw) > MAX_BODY_BYTES) error_out(413, 'Request body too large');
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) error_out(400, 'Invalid JSON body');
+    return $decoded;
+}
+
+// ---------------------------------------------------------------------------
+// API key helpers
+// ---------------------------------------------------------------------------
+
+/** Returns the single stored API key, generating and persisting one if none exists yet. */
+function get_or_create_api_key(): string {
+    $db   = get_db();
+    $stmt = $db->query('SELECT key_value FROM api_keys LIMIT 1');
+    $row  = $stmt->fetch();
+    if ($row !== false) return $row['key_value'];
+
+    // Generate: "gp_" + 64 hex chars (32 random bytes)
+    $key = 'gp_' . bin2hex(random_bytes(32));
+    $db->prepare('INSERT INTO api_keys (key_value, created_at) VALUES (?, ?)')
+       ->execute([$key, now_ms()]);
+    return $key;
+}
+
+/** Returns true if the given key matches the stored API key. */
+function is_valid_api_key(?string $key): bool {
+    if ($key === null || $key === '') return false;
+    $db   = get_db();
+    $stmt = $db->prepare('SELECT 1 FROM api_keys WHERE key_value = ? LIMIT 1');
+    $stmt->execute([$key]);
+    return (bool) $stmt->fetchColumn();
+}
+
+function require_api_key(): void {
+    $key = $_SERVER['HTTP_X_GHOSTPOLL_KEY'] ?? null;
+    if (!is_valid_api_key($key)) {
+        error_out(401, 'Invalid or missing API key');
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Session helpers (DB-backed because shared hosting has no shared memory)
+// ---------------------------------------------------------------------------
+
+function is_valid_token(?string $token): bool {
+    if ($token === null || $token === '') return false;
+    $db  = get_db();
+    $now = now_ms();
+    // Prune expired sessions
+    $db->prepare('DELETE FROM sessions WHERE expires_at < ?')->execute([$now]);
+    $stmt = $db->prepare('SELECT 1 FROM sessions WHERE token = ? LIMIT 1');
+    $stmt->execute([$token]);
+    return (bool) $stmt->fetchColumn();
+}
+
+function bearer_token(): ?string {
+    // Apache on shared hosting often strips Authorization before it reaches PHP.
+    // The .htaccess RewriteRule passes it via REDIRECT_HTTP_AUTHORIZATION as a fallback.
+    $header = $_SERVER['HTTP_AUTHORIZATION']
+           ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+           ?? '';
+    if (str_starts_with($header, 'Bearer ')) {
+        $token = trim(substr($header, 7));
+        return $token !== '' ? $token : null;
+    }
+    return null;
+}
+
+function require_auth(): void {
+    if (!is_valid_token(bearer_token())) {
+        error_out(401, 'Unauthorized');
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Validation
+// ---------------------------------------------------------------------------
+
+function validate_create_poll(array $req): ?string {
+    if (empty($req['translations'])) return 'At least one translation is required';
+    $duration = $req['duration'] ?? 24;
+    if (!is_int($duration) || $duration < 1 || $duration > 168)
+        return 'Duration must be between 1 and 168 hours';
+    if (!isset($req['scheduledAt']) || !is_int($req['scheduledAt']))
+        return 'scheduledAt is required and must be a number';
+    foreach ($req['translations'] as $t) {
+        if (!is_array($t)) return 'Each translation must be an object';
+        if (!in_array($t['language'] ?? '', ALLOWED_LANGUAGES, true))
+            return 'Unsupported language: ' . ($t['language'] ?? '');
+        $q = trim($t['question'] ?? '');
+        if ($q === '') return 'Question cannot be empty';
+        if (mb_strlen($q) > 500) return 'Question must be at most 500 characters';
+        $opts = $t['options'] ?? [];
+        if (!is_array($opts) || count($opts) < 2) return 'At least 2 options are required';
+        if (count($opts) > 10) return 'At most 10 options are allowed';
+        foreach ($opts as $opt) {
+            if (trim((string) $opt) === '') return 'Option text cannot be empty';
+            if (mb_strlen((string) $opt) > 200) return 'Option must be at most 200 characters';
+        }
+    }
+    return null;
+}
+
+function validate_poll_response(array $req): ?string {
+    $answer = trim($req['answer'] ?? '');
+    if ($answer === '') return 'Answer cannot be empty';
+    if (mb_strlen($answer) > 200) return 'Answer must be at most 200 characters';
+    $lang = $req['language'] ?? 'en';
+    if (!in_array($lang, ALLOWED_LANGUAGES, true)) return 'Unsupported language: ' . $lang;
+    return null;
+}
+
+// ---------------------------------------------------------------------------
+// DB read helpers
+// ---------------------------------------------------------------------------
+
+function build_poll(array $row, array $translations): array {
+    $expiresAt = (int) $row['scheduled_at'] + (int) $row['duration'] * 3_600_000;
+    $now       = now_ms();
+    if ($now < (int) $row['scheduled_at']) {
+        $status = 'scheduled';
+    } elseif ($now < $expiresAt) {
+        $status = 'active';
+    } else {
+        $status = 'finished';
+    }
+    return [
+        'id'             => $row['id'],
+        'translations'   => $translations,
+        'duration'       => (int) $row['duration'],
+        'scheduledAt'    => (int) $row['scheduled_at'],
+        'expiresAt'      => $expiresAt,
+        'status'         => $status,
+        'multipleChoice' => (bool) $row['multiple_choice'],
+    ];
+}
+
+function fetch_polls(?string $language): array {
+    $db       = get_db();
+    $pollStmt = $db->query('SELECT * FROM polls');
+    $polls    = [];
+    foreach ($pollStmt->fetchAll() as $row) {
+        $tStmt = $db->prepare(
+            'SELECT language, question, options_json FROM poll_translations WHERE poll_id = ?'
+        );
+        $tStmt->execute([$row['id']]);
+        $tRows = $tStmt->fetchAll();
+        if ($language !== null) {
+            $tRows = array_values(array_filter($tRows, fn($t) => $t['language'] === $language));
+            if (empty($tRows)) continue; // skip polls with no matching language
+        }
+        $translations = array_map(fn($t) => [
+            'language' => $t['language'],
+            'question' => $t['question'],
+            'options'  => json_decode($t['options_json'], true),
+        ], $tRows);
+        $polls[] = build_poll($row, $translations);
+    }
+    return $polls;
+}
+
+// ---------------------------------------------------------------------------
+// Router
+// ---------------------------------------------------------------------------
+
+$method = $_SERVER['REQUEST_METHOD'];
+// Strip query string and leading slash from the path
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$path = '/' . ltrim($path, '/');
+// If deployed in a sub-directory, strip the sub-directory prefix.
+// e.g. if installed at /ghostpoll/, set SCRIPT_BASE below or leave empty.
+$base = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/');
+if ($base !== '' && str_starts_with($path, $base)) {
+    $path = substr($path, strlen($base));
+}
+if ($path === '') $path = '/';
+
+// Match /polls/{id}/responses  or  /admin/polls/{id}/results
+preg_match(
+    '#^(/polls/([^/]+)/responses|/admin/polls/([^/]+)/results|/admin/polls/([^/]+))$#',
+    $path,
+    $matches
+);
+
+// ---- GET /health ----
+if ($method === 'GET' && $path === '/health') {
+    json_out(200, ['status' => 'ok']);
+}
+
+// ---- POST /auth/login ----
+if ($method === 'POST' && $path === '/auth/login') {
+    // Rate limit: max 10 attempts per IP per minute (mirrors Ktor backend).
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+
+    $db = get_db();
+
+    $windowStart = now_ms() - 60_000;
+    $db->prepare('DELETE FROM login_attempts WHERE attempted_at < ?')->execute([$windowStart]);
+    $countStmt = $db->prepare('SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND attempted_at >= ?');
+    $countStmt->execute([$ip, $windowStart]);
+    if ((int) $countStmt->fetchColumn() >= 10) {
+        http_response_code(429);
+        header('Retry-After: 60');
+        echo json_encode(['error' => 'Too many login attempts. Try again in a minute.']);
+        exit;
+    }
+    $db->prepare('INSERT INTO login_attempts (ip, attempted_at) VALUES (?, ?)')->execute([$ip, now_ms()]);
+
+    $req      = body();
+    $username = trim($req['username'] ?? '');
+    $password = trim($req['password'] ?? '');
+    if ($username === '' || $password === '') {
+        error_out(400, 'Username and password are required');
+    }
+
+    $userOk = hash_equals(ADMIN_USERNAME, $username);
+    $passOk = hash_equals(ADMIN_PASSWORD, $password);
+    if (!$userOk || !$passOk) {
+        error_out(401, 'Invalid credentials');
+    }
+
+    $token = secure_token();
+    $db->prepare('INSERT INTO sessions (token, expires_at) VALUES (?, ?)')
+       ->execute([$token, now_ms() + TOKEN_TTL_MS]);
+
+    json_out(200, ['token' => $token]);
+}
+
+// ---- GET /polls ----
+if ($method === 'GET' && $path === '/polls') {
+    require_api_key();
+    $lang = $_GET['lang'] ?? null;
+    if ($lang !== null && !in_array($lang, ALLOWED_LANGUAGES, true)) {
+        error_out(400, 'Unsupported language: ' . $lang);
+    }
+    json_out(200, fetch_polls($lang));
+}
+
+// ---- POST /polls/{id}/responses ----
+if ($method === 'POST' && isset($matches[1]) && str_ends_with($matches[1], '/responses')) {
+    require_api_key();
+    $pollId = $matches[2];
+    $req    = body();
+    $err    = validate_poll_response($req);
+    if ($err !== null) error_out(400, $err);
+    $db = get_db();
+    $db->prepare(
+        'INSERT INTO responses (poll_id, answer, language, timestamp) VALUES (?, ?, ?, ?)'
+    )->execute([
+        $pollId,
+        trim($req['answer']),
+        $req['language'] ?? 'en',
+        now_ms(),
+    ]);
+    json_out(200, ['status' => 'ok']);
+}
+
+// ---- GET /admin/polls ----
+if ($method === 'GET' && $path === '/admin/polls') {
+    require_auth();
+    json_out(200, fetch_polls(null));
+}
+
+// ---- POST /admin/polls ----
+if ($method === 'POST' && $path === '/admin/polls') {
+    require_auth();
+    $req = body();
+    $err = validate_create_poll($req);
+    if ($err !== null) error_out(400, $err);
+
+    $id       = uuid();
+    $duration = $req['duration'] ?? 24;
+    $schedAt  = (int) $req['scheduledAt'];
+    $multi    = isset($req['multipleChoice']) ? (bool) $req['multipleChoice'] : true;
+    $db       = get_db();
+
+    $db->prepare(
+        'INSERT INTO polls (id, duration, scheduled_at, multiple_choice) VALUES (?, ?, ?, ?)'
+    )->execute([$id, $duration, $schedAt, $multi ? 1 : 0]);
+
+    foreach ($req['translations'] as $t) {
+        $db->prepare(
+            'INSERT INTO poll_translations (poll_id, language, question, options_json)
+             VALUES (?, ?, ?, ?)'
+        )->execute([
+            $id,
+            $t['language'],
+            trim($t['question']),
+            json_encode($t['options']),
+        ]);
+    }
+
+    $translations = array_map(fn($t) => [
+        'language' => $t['language'],
+        'question' => trim($t['question']),
+        'options'  => $t['options'],
+    ], $req['translations']);
+
+    json_out(201, build_poll(
+        ['id' => $id, 'duration' => $duration, 'scheduled_at' => $schedAt, 'multiple_choice' => $multi],
+        $translations
+    ));
+}
+
+// ---- GET /admin/polls/{id}/results ----
+if ($method === 'GET' && isset($matches[3])) {
+    require_auth();
+    $pollId = $matches[3];
+    $db     = get_db();
+    $stmt   = $db->prepare('SELECT answer, language FROM responses WHERE poll_id = ?');
+    $stmt->execute([$pollId]);
+    $results           = [];
+    $byLanguage        = [];
+    $resultsByLanguage = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $a = $row['answer'];
+        $l = $row['language'];
+        $results[$a]                   = ($results[$a] ?? 0) + 1;
+        $byLanguage[$l]                = ($byLanguage[$l] ?? 0) + 1;
+        $resultsByLanguage[$a][$l]     = ($resultsByLanguage[$a][$l] ?? 0) + 1;
+    }
+    // Cast to object so empty maps serialise as {} instead of []
+    json_out(200, [
+        'pollId'            => $pollId,
+        'results'           => empty($results)           ? new stdClass() : $results,
+        'byLanguage'        => empty($byLanguage)        ? new stdClass() : $byLanguage,
+        'resultsByLanguage' => empty($resultsByLanguage) ? new stdClass() : (object) array_map(
+            fn($inner) => (object) $inner,
+            $resultsByLanguage
+        ),
+    ]);
+}
+
+// ---- DELETE /admin/polls/{id} ----
+if ($method === 'DELETE' && isset($matches[4])) {
+    require_auth();
+    $pollId = $matches[4];
+    $db     = get_db();
+    $db->prepare('DELETE FROM polls WHERE id = ?')->execute([$pollId]);
+    json_out(200, ['status' => 'ok']);
+}
+
+// ---- GET /admin/api-key ----
+if ($method === 'GET' && $path === '/admin/api-key') {
+    require_auth();
+    json_out(200, ['key' => get_or_create_api_key()]);
+}
+
+// ---- POST /admin/api-key/rotate ----
+if ($method === 'POST' && $path === '/admin/api-key/rotate') {
+    require_auth();
+    $db     = get_db();
+    $newKey = 'gp_' . bin2hex(random_bytes(32));
+    $db->exec('DELETE FROM api_keys');
+    $db->prepare('INSERT INTO api_keys (key_value, created_at) VALUES (?, ?)')
+       ->execute([$newKey, now_ms()]);
+    json_out(200, ['key' => $newKey]);
+}
+
+// ---- 404 ----
+error_out(404, 'Not found');

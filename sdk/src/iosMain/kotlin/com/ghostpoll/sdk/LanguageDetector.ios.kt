@@ -1,6 +1,7 @@
 package com.ghostpoll.sdk
 
 import platform.Foundation.NSLocale
+import platform.Foundation.preferredLanguages
 
 internal actual fun detectLanguage(): String {
     @Suppress("UNCHECKED_CAST")

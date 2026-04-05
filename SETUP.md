@@ -2,7 +2,8 @@
 
 GhostPoll is a multiplatform polling system. It consists of three parts:
 
-- **Server** — a Ktor HTTP API that stores polls and votes (JVM/SQLite or PostgreSQL)
+- **Server** — either a Ktor HTTP API (JVM/SQLite or PostgreSQL) **or** a PHP drop-in for shared
+  hosting (MySQL). Both expose the same HTTP API so the dashboard and SDKs work with either.
 - **Admin dashboard** — a Compose Multiplatform web app for creating and monitoring polls
 - **SDK** — a Kotlin Multiplatform client library that delivers polls to end users on Android, iOS,
   Desktop, and Web
@@ -13,7 +14,7 @@ GhostPoll is a multiplatform polling system. It consists of three parts:
 
 1. [Prerequisites](#1-prerequisites)
 2. [Project structure](#2-project-structure)
-3. [Server setup](#3-server-setup)
+3. [Server setup (Ktor/Docker)](#3-server-setup)
 4. [Admin dashboard setup](#4-admin-dashboard-setup)
 5. [Running both together (development)](#5-running-both-together-development)
 6. [SDK integration](#6-sdk-integration)
@@ -24,7 +25,9 @@ GhostPoll is a multiplatform polling system. It consists of three parts:
 7. [API reference](#7-api-reference)
 8. [Language support](#8-language-support)
 9. [Configuration reference](#9-configuration-reference)
-10. [Production deployment](#10-production-deployment)
+10. [Production deployment (Ktor)](#10-production-deployment)
+11. [PHP shared-hosting server](#11-php-shared-hosting-server)
+12. [Switching backends](#12-switching-backends)
 
 ---
 
@@ -739,3 +742,188 @@ Then rebuild the Android AAR / iOS XCFramework and distribute it.
 | 5 | No token refresh              | Admin session expires after 8 hours with no renewal       |
 | 6 | No API versioning             | Breaking changes affect all connected clients immediately |
 | 7 | No database migration tooling | Schema changes require a manual migration script          |
+
+---
+
+## 11. PHP shared-hosting server
+
+The `php-hosting/` directory contains a single-file PHP implementation of the same API served by
+the Ktor server. It is designed for **shared hosting** environments (Hostinger, Bluehost, etc.)
+where you cannot run a JVM process but can deploy PHP files and create a MySQL database.
+
+The PHP server is **API-compatible** with the Ktor server — the dashboard and all SDKs work with
+either without any code changes beyond selecting the active backend (see
+[Section 12](#12-switching-backends)).
+
+### 11.1 Prerequisites
+
+| Requirement | Minimum version | Notes                                                                          |
+|-------------|-----------------|--------------------------------------------------------------------------------|
+| PHP         | 8.1             | Needs `pdo`, `pdo_mysql`, `json` extensions (enabled by default on most hosts) |
+| MySQL       | 5.7 / 8.x       | MariaDB 10.3+ also works                                                       |
+| Web server  | Apache / Nginx  | Apache with `mod_rewrite` is typical on shared hosts                           |
+
+### 11.2 Files
+
+| File                 | Purpose                                                    |
+|----------------------|------------------------------------------------------------|
+| `index.php`          | Complete API server — all routes in one file               |
+| `db.php`             | PDO connection factory (included by `index.php`)           |
+| `config.php`         | Your credentials — **git-ignored, never commit this file** |
+| `config.example.php` | Template to copy and fill in — safe to commit              |
+| `schema.sql`         | MySQL schema — run once to create the tables               |
+
+### 11.3 Database setup
+
+**1. Create a MySQL database** in your hosting control panel (cPanel, Plesk, etc.). Note the host,
+database name, username, and password.
+
+**2. Import the schema.** In phpMyAdmin (or via the MySQL CLI), run:
+
+```sql
+SOURCE /path/to/schema.sql;
+```
+
+Or paste the contents of `php-hosting/schema.sql` into the phpMyAdmin SQL tab and execute it.
+
+The schema creates five tables: `polls`, `poll_translations`, `responses`, `sessions`, and
+`login_attempts`.
+
+### 11.4 Configuration
+
+Copy the example config and fill in your values:
+
+```bash
+cp php-hosting/config.example.php php-hosting/config.php
+```
+
+Edit `config.php`:
+
+```php
+define('DB_HOST', 'your-db-host');           // e.g. 'localhost' or from your hosting panel
+define('DB_NAME', 'your_database_name');
+define('DB_USER', 'your_database_user');
+define('DB_PASS', 'your_strong_password');
+define('DB_CHARSET', 'utf8mb4');
+
+define('ADMIN_USERNAME', 'admin');
+define('ADMIN_PASSWORD', 'a-strong-password');
+
+// Set to your dashboard URL in production:
+define('ALLOWED_ORIGIN', 'https://your-dashboard.example.com');
+```
+
+> **Security:** `config.php` is listed in `.gitignore` and must never be committed. Your
+> credentials exist only on the server.
+
+### 11.5 Deployment to shared hosting
+
+**Option A — File manager / FTP**
+
+1. Upload the four files (`index.php`, `db.php`, `config.php`, `schema.sql`) to a directory on
+   your host — for example `public_html/api/` or a subdomain like `api.example.com/`.
+2. Make sure the directory is web-accessible.
+
+**Option B — Git pull on the server**
+
+If your host supports SSH and git:
+
+```bash
+cd ~/public_html
+git clone <repo-url> ghostpoll-api
+cp ghostpoll-api/php-hosting/* api/
+# then edit api/config.php
+```
+
+### 11.6 URL rewriting (Apache)
+
+For the URL routing in `index.php` to work, all requests must be forwarded to `index.php`. On
+Apache, create an `.htaccess` file in the same directory as `index.php`:
+
+```apacheconf
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]
+```
+
+On Nginx (if you control the server config):
+
+```nginx
+location / {
+    try_files $uri $uri/ /index.php?$query_string;
+}
+```
+
+### 11.7 Verifying the deployment
+
+Once deployed, check that the server is running:
+
+```bash
+curl https://api.example.com/health
+# → {"status":"ok"}
+```
+
+Then try logging in:
+
+```bash
+curl -X POST https://api.example.com/auth/login \
+     -H 'Content-Type: application/json' \
+     -d '{"username":"admin","password":"your-password"}'
+# → {"token":"..."}
+```
+
+### 11.8 Differences from the Ktor server
+
+| Aspect                     | Ktor server                    | PHP server                             |
+|----------------------------|--------------------------------|----------------------------------------|
+| Database                   | SQLite (default) or PostgreSQL | MySQL / MariaDB only                   |
+| Session storage            | In-memory (lost on restart)    | DB-backed (survives restarts)          |
+| Token format               | UUID v4                        | 64-char hex (256-bit random)           |
+| Rate limiting              | In-memory sliding window       | DB-backed sliding window (same limits) |
+| Port                       | 8081                           | Standard 80/443 via web server         |
+| `DELETE /admin/polls/{id}` | Not implemented in v1          | Implemented                            |
+| Requires JVM               | Yes                            | No                                     |
+
+The API surface (request/response shapes) is identical. The dashboard and SDKs cannot tell the
+difference at runtime.
+
+---
+
+## 12. Switching backends
+
+Both the admin dashboard and the SDK read their server URL from a single constant in
+`PollClient.kt`:
+
+```kotlin
+// composeApp/src/commonMain/kotlin/com/sobuu/ghostpoll/PollClient.kt
+
+/** Change this to switch which server the dashboard and SDKs talk to. */
+val ACTIVE_BACKEND = ServerBackend.PHP   // or ServerBackend.KTOR
+```
+
+| Value                | Server URL used                  | When to use                                |
+|----------------------|----------------------------------|--------------------------------------------|
+| `ServerBackend.KTOR` | `http://localhost:8081`          | Local development, Docker, self-hosted JVM |
+| `ServerBackend.PHP`  | `https://ghostpoll.getsobuu.com` | PHP shared hosting                         |
+
+To point either backend at a custom URL, edit the corresponding constant directly:
+
+```kotlin
+private const val KTOR_BASE_URL = "http://localhost:8081"       // ← change for your Ktor host
+private const val PHP_BASE_URL = "https://ghostpoll.getsobuu.com"  // ← change for your PHP host
+```
+
+After changing `ACTIVE_BACKEND` or a URL constant, rebuild the dashboard and any SDK targets that
+embed the URL at compile time:
+
+```bash
+# Rebuild the web dashboard
+./gradlew :composeApp:wasmJsBrowserDistribution
+
+# Rebuild the Android SDK (if distributed as an AAR)
+./gradlew :composeApp:assembleRelease
+
+# Rebuild the iOS XCFramework
+./gradlew :composeApp:assembleReleaseXCFramework
+```

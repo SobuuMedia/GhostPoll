@@ -47,6 +47,91 @@ There are two modes:
 
 ## Installation
 
+### Local development (without publishing)
+
+Use this when you want to consume the SDK from another project on the same machine for testing,
+without going through Maven Central, npm, or SPM.
+
+#### KMP / Android / JVM — Gradle composite build (recommended)
+
+In the **consuming project's** `settings.gradle.kts`, add an `includeBuild` block pointing at the
+GhostPoll root and substituting the published coordinates with the local `:sdk` project:
+
+```kotlin
+includeBuild("/absolute/path/to/GhostPoll") {
+  dependencySubstitution {
+    substitute(module("com.ghostpoll:sdk")).using(project(":sdk"))
+  }
+}
+```
+
+Gradle compiles the local source directly on every build — no publish step required.
+
+#### KMP / Android / JVM — `publishToMavenLocal`
+
+If a composite build is not practical, publish a snapshot to your local Maven repository:
+
+```bash
+# In the GhostPoll root
+./gradlew :sdk:publishToMavenLocal
+```
+
+Then in the consuming project, add `mavenLocal()` as the first repository:
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+  repositories {
+    mavenLocal()
+    mavenCentral()
+  }
+}
+// module build.gradle.kts
+dependencies {
+  implementation("com.ghostpoll:sdk:0.1.0-SNAPSHOT")
+}
+```
+
+Re-run `publishToMavenLocal` whenever you change the SDK.
+
+#### iOS Swift SDK — local path
+
+In the consuming project's `Package.swift`, replace the remote URL with a local file path:
+
+```swift
+dependencies: [
+  .package(path: "/absolute/path/to/GhostPoll/ghostpoll-ios-sdk")
+],
+targets: [
+  .target(
+          name: "MyApp",
+          dependencies: [.product(name: "GhostPoll", package: "ghostpoll-ios-sdk")]
+  )
+]
+```
+
+In Xcode you can also use **File → Add Package Dependencies… → Add Local…** and navigate to
+`ghostpoll-ios-sdk/`.
+
+#### JS/WASM SDK — npm link
+
+```bash
+# Build the JS bundle
+./gradlew :sdk:jsBrowserProductionLibraryDistribution
+
+# Register a global symlink
+cd sdk/build/dist/js/productionLibrary
+npm link
+
+# In your consuming project, use the symlink instead of the registry package
+cd /path/to/your/project
+npm link @ghostpoll/sdk
+```
+
+Remove the link later with `npm unlink @ghostpoll/sdk` in your project.
+
+---
+
 ### Android & KMP (Gradle)
 
 The library is published to Maven Central. Add the dependency to your module's `build.gradle.kts`:
@@ -132,9 +217,10 @@ class MyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         GhostPoll.init(
-            context = this,
+          context = this,
             serverUrl = "https://polls.example.com",
-            language = "en"   // optional — auto-detected from device locale if omitted
+          apiKey = "gp_your_api_key",  // from Settings → API Keys
+          language = "en"                // optional — auto-detected from device locale if omitted
         )
     }
 }
@@ -170,8 +256,9 @@ automatically over your UI.
 
 ```kotlin
 GhostPoll.init(
-    context = this,
-    serverUrl = "https://polls.example.com"
+  context = this,
+  serverUrl = "https://polls.example.com",
+  apiKey = "gp_your_api_key"
 )
 ```
 
@@ -207,7 +294,8 @@ struct MyApp: App {
         Task {
             await GhostPoll.shared.initialize(
                 serverUrl: "https://polls.example.com",
-                language: "en"   // optional — auto-detected if omitted
+                apiKey: "gp_your_api_key", // from Settings → API Keys
+                language: "en"              // optional — auto-detected if omitted
             )
         }
     }
@@ -237,7 +325,8 @@ func application(_ application: UIApplication,
                  didFinishLaunchingWithOptions launchOptions: ...) -> Bool {
     Task {
         await GhostPoll.shared.initialize(
-            serverUrl: "https://polls.example.com"
+                serverUrl: "https://polls.example.com",
+                apiKey: "gp_your_api_key"
         )
     }
     return true
@@ -264,37 +353,71 @@ foreground, it checks for an unseen poll and presents it as a page sheet.
 
 ### Compose Multiplatform (KMP)
 
-The shared `GhostPollHost` composable works identically on all Compose Multiplatform targets (
-Android, iOS via KMP, Desktop).
+The shared `GhostPollHost` composable works identically on all Compose Multiplatform targets
+(Android, iOS via KMP, Desktop).
 
-**Initialize in `commonMain`** before launching the composable:
+`GhostPoll.init` must be called **before** `GhostPollHost` enters composition. The right place
+is the platform entry point, not inside a composable. Do **not** use `LaunchedEffect` for init —
+it runs after composition begins, which can race with `GhostPollHost`'s internal fetch.
+
+**Android — call the context overload in `Application.onCreate()`:**
 
 ```kotlin
-// In commonMain — e.g. in your App() composable before content
-LaunchedEffect(Unit) {
-    GhostPoll.init(serverUrl = "https://polls.example.com")
+// androidApp/src/main/java/…/MyApp.kt
+class MyApp : Application() {
+  override fun onCreate() {
+    super.onCreate()
+    GhostPoll.init(
+      context = this,           // required on Android for SharedPreferences
+      serverUrl = "https://polls.example.com",
+      apiKey = "gp_your_api_key"
+    )
+  }
 }
 ```
 
-On Android, pass a `Context` by using the Android-specific overload in `androidMain`:
+**iOS — call the common overload in `MainViewController`'s `configure` block:**
 
 ```kotlin
-// androidMain entry point
-GhostPoll.init(context = context, serverUrl = "https://polls.example.com")
+// iosMain/…/MainViewController.kt
+fun MainViewController() = ComposeUIViewController(
+  configure = {
+    // runs before any composable is built
+    GhostPoll.init(
+      serverUrl = "https://polls.example.com",
+      apiKey = "gp_your_api_key"
+    )
+  }
+) {
+  App()
+}
 ```
 
-**Wrap your root composable:**
+**Place `GhostPollHost` on the screen where polls should appear** — this is the only change
+needed in `commonMain`. Place it at the root if you want polls everywhere, or scope it to a
+specific screen so polls only appear there:
 
 ```kotlin
+// ✅ Polls appear only on HomeScreen (recommended if you want contextual polls)
+@Composable
+fun HomeScreen(onBack: () -> Unit) {
+  GhostPollHost {
+    // your screen content
+  }
+}
+
+// ✅ Polls appear anywhere in the app (place in root composable)
 @Composable
 fun App() {
     GhostPollHost {
-        MyTheme {
-            MainScreen()
-        }
+      NavHost(...) { /* all screens */ }
     }
 }
 ```
+
+The SDK fetches and shows the poll as soon as `GhostPollHost` enters composition. Keeping it
+scoped to a screen means the poll dialog appears in context — for example, only when the user
+is on the home screen — rather than immediately on every launch.
 
 ---
 
@@ -451,6 +574,7 @@ struct MyCustomPollView: View {
 ```kotlin
 GhostPoll.init(
     serverUrl = "https://polls.example.com",  // Required. Trailing slash is stripped automatically.
+  apiKey = "gp_your_api_key",            // Required in cloud/SaaS mode (see below).
     language  = "es"                          // Optional. Auto-detected from device locale if null.
 )
 
@@ -458,6 +582,7 @@ GhostPoll.init(
 GhostPoll.init(
     context   = applicationContext,
     serverUrl = "https://polls.example.com",
+  apiKey = "gp_your_api_key",
     language  = null
 )
 ```
@@ -467,14 +592,16 @@ GhostPoll.init(
 ```swift
 await GhostPoll.shared.initialize(
     serverUrl: "https://polls.example.com",  // Required.
+    apiKey: "gp_your_api_key", // Required in cloud/SaaS mode (see below).
     language: "fr"                           // Optional. Auto-detected if nil.
 )
 ```
 
-| Parameter   | Type      | Default     | Notes                                                      |
-|-------------|-----------|-------------|------------------------------------------------------------|
-| `serverUrl` | `String`  | —           | URL of your GhostPoll server. Must be HTTPS in production. |
-| `language`  | `String?` | auto-detect | IETF tag. Falls back to `"en"` for unsupported values.     |
+| Parameter   | Type      | Default      | Notes                                                                                                                                                                                                                                                               |
+|-------------|-----------|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `serverUrl` | `String`  | —            | URL of your GhostPoll server. Must be HTTPS in production.                                                                                                                                                                                                          |
+| `apiKey`    | `String?` | `null`/`nil` | SDK API key from **Settings → API Keys** in your dashboard. Required in cloud/SaaS mode. Omit for self-hosted instances. If the key is wrong or missing, `fetchActivePoll()` and `submit()` throw `GhostPollUnauthorizedException` / `GhostPollError.unauthorized`. |
+| `language`  | `String?` | auto-detect  | IETF tag. Falls back to `"en"` for unsupported values.                                                                                                                                                                                                              |
 
 ---
 
@@ -525,15 +652,17 @@ object GhostPoll {
      * On Android, prefer the overload that takes a Context.
      *
      * @param serverUrl Base URL of your GhostPoll server.
+     * @param apiKey    SDK API key from Settings → API Keys. Required in cloud/SaaS mode.
      * @param language  IETF language tag. Auto-detected from device locale when null.
      */
-    fun init(serverUrl: String, language: String? = null)
+    fun init(serverUrl: String, apiKey: String? = null, language: String? = null)
 
     /**
      * Fetches the next unseen active poll for the current user.
      *
      * @return An [ActivePoll] ready to display, or null if none is available.
-     * Never throws — network errors are suppressed.
+     * Network errors are suppressed. Throws [GhostPollUnauthorizedException] if
+     * the API key is missing or invalid.
      */
     suspend fun fetchActivePoll(): ActivePoll?
 
@@ -545,9 +674,17 @@ object GhostPoll {
      * @param pollId  The [ActivePoll.id] of the poll being answered.
      * @param answers The selected option strings.
      * @throws IllegalStateException if [init] has not been called.
+     * @throws GhostPollUnauthorizedException if the API key is missing or invalid.
      */
     suspend fun submit(pollId: String, answers: List<String>)
 }
+
+/**
+ * Thrown when the server responds with HTTP 401.
+ * Indicates the API key passed to [GhostPoll.init] is missing or invalid.
+ * Find your key in the GhostPoll dashboard under **Settings → API Keys**.
+ */
+class GhostPollUnauthorizedException(message: String) : Exception(message)
 ```
 
 #### `ActivePoll` (data class)
@@ -570,8 +707,17 @@ data class ActivePoll(
 ```kotlin
 /**
  * Magic-mode composable for Compose Multiplatform and Jetpack Compose.
- * Wrap your root composable with this. When an unseen active poll exists,
- * a Dialog is shown over [content] automatically.
+ *
+ * Wrap the composable content where you want polls to appear. When an unseen active
+ * poll exists, a Dialog is shown over [content] automatically.
+ *
+ * Placement:
+ * - Wrap your root composable if you want polls to appear anywhere in the app.
+ * - Wrap a specific screen composable to restrict polls to that screen only.
+ *   This is useful when polls are contextually relevant to one part of the app
+ *   (e.g., only on the home screen after the user is logged in).
+ *
+ * GhostPoll.init must be called before this composable enters composition.
  */
 @Composable
 fun GhostPollHost(content: @Composable () -> Unit)
@@ -582,7 +728,12 @@ fun GhostPollHost(content: @Composable () -> Unit)
 ```kotlin
 // Android-specific init overload (commonMain init also works but requires
 // a separately constructed Context for persistence).
-fun GhostPoll.init(context: Context, serverUrl: String, language: String? = null)
+fun GhostPoll.init(
+  context: Context,
+  serverUrl: String,
+  apiKey: String? = null,
+  language: String? = null
+)
 
 // Magic mode for XML/Fragment apps.
 // Registers a DefaultLifecycleObserver on the activity's lifecycle.
@@ -605,14 +756,16 @@ public actor GhostPoll {
     ///
     /// - Parameters:
     ///   - serverUrl: Base URL of your GhostPoll server.
+  ///   - apiKey:    SDK API key from Settings → API Keys. Required in cloud/SaaS mode.
     ///   - language:  IETF language tag. Detected from `Locale.current` when nil.
-    public func initialize(serverUrl: String, language: String? = nil)
+  public func initialize(serverUrl: String, apiKey: String? = nil, language: String? = nil)
 
     /// Fetches the next unseen active poll for the current user.
     ///
     /// - Returns: An `ActivePoll` ready to display, or nil if none is available.
-    ///   Never throws — network errors are suppressed.
-    public func fetchActivePoll() async -> ActivePoll?
+  ///   Network errors are suppressed.
+  /// - Throws: `GhostPollError.unauthorized` if the API key is missing or invalid.
+  public func fetchActivePoll() async throws -> ActivePoll?
 
     /// Submits the user's answers and marks the poll as seen.
     ///
@@ -620,6 +773,7 @@ public actor GhostPoll {
     ///   - pollId:  The `ActivePoll.id` being answered.
     ///   - answers: The selected option strings.
     /// - Throws: `GhostPollError.notInitialized` if `initialize` was not called.
+  ///           `GhostPollError.unauthorized` if the API key is missing or invalid.
     ///           `GhostPollError.submitFailed(statusCode:)` on a server error.
     public func submit(pollId: String, answers: [String]) async throws
 
@@ -649,6 +803,9 @@ public struct ActivePoll: Identifiable, Sendable {
 public enum GhostPollError: Error {
     /// `GhostPoll.shared.initialize` was not called before use.
     case notInitialized
+  /// The server returned HTTP 401: the API key is missing or invalid.
+  /// Find your key in the GhostPoll dashboard under Settings → API Keys.
+  case unauthorized
     /// The server returned a non-success HTTP status code.
     case submitFailed(statusCode: Int)
 }

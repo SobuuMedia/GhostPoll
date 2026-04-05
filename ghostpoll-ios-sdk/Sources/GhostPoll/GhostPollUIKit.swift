@@ -47,7 +47,7 @@ public final class GhostPollUIKit {
 
     private static func presentIfNeeded(from viewController: UIViewController) {
         Task {
-            guard let poll = await GhostPoll.shared.fetchActivePoll() else {
+            guard let poll = try? await GhostPoll.shared.fetchActivePoll() else {
                 return
             }
             await MainActor.run {

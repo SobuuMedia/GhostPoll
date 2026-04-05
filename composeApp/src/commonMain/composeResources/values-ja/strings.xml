@@ -69,6 +69,48 @@
     <!-- Settings -->
     <string name="settings">設定</string>
     <string name="settings_language">ダッシュボードの言語</string>
+    <string name="settings_api_key">APIキー</string>
+    <string name="settings_api_key_hint">GhostPollサーバーへの認証に、SDKでこのキーを使用してください。</string>
+    <string name="api_key_copy">コピー</string>
+    <string name="api_key_copied">コピーしました！</string>
+    <string name="api_key_rotate">キーをローテート…</string>
+    <string name="api_key_rotate_title">APIキーをローテートしますか？</string>
+    <string name="api_key_rotate_confirm">現在のキーが無効になります。古いキーを使用しているSDKは更新されるまで動作しなくなります。</string>
+    <string name="error_load_api_key">APIキーを読み込めませんでした</string>
+    <string name="error_rotate_api_key">APIキーをローテートできませんでした</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">開発者オプション</string>
+    <string name="simulation_mode">シミュレーションモード</string>
+    <string name="simulation_mode_hint">サーバーなしで偽のアンケートと結果を使用します</string>
+
+    <!-- Common actions -->
+    <string name="next">次へ</string>
+    <string name="rotate">ローテート</string>
+    <string name="loading">読み込み中…</string>
+    <string name="show_password">パスワードを表示</string>
+    <string name="hide_password">パスワードを非表示</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">有効化日</string>
+    <string name="picker_activation_date_time">有効化日時</string>
+    <string name="picker_month">月</string>
+    <string name="picker_day">日</string>
+    <string name="picker_year">年</string>
+    <string name="picker_hour">時</string>
+    <string name="picker_minute">分</string>
+    <string name="month_1">1月</string>
+    <string name="month_2">2月</string>
+    <string name="month_3">3月</string>
+    <string name="month_4">4月</string>
+    <string name="month_5">5月</string>
+    <string name="month_6">6月</string>
+    <string name="month_7">7月</string>
+    <string name="month_8">8月</string>
+    <string name="month_9">9月</string>
+    <string name="month_10">10月</string>
+    <string name="month_11">11月</string>
+    <string name="month_12">12月</string>
 
     <!-- Language names -->
     <string name="lang_en">英語</string>

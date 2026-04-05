@@ -132,17 +132,31 @@ object PollRepo {
     }
 
     /**
-     * Returns the aggregated vote counts for a poll keyed by option text.
+     * Returns the aggregated vote counts for a poll, including per-language breakdown.
      *
-     * Example: `{"Option A" to 12, "Option B" to 7}`.
-     * Returns an empty map if no responses have been submitted yet.
+     * - [PollResults.results] — total count per option text (all languages combined)
+     * - [PollResults.byLanguage] — total responses per language code
+     * - [PollResults.resultsByLanguage] — for each option text: count per language code
      *
      * @param pollId The UUID of the poll to aggregate.
      */
-    fun getResults(pollId: String): Map<String, Int> = transaction {
-        Responses.selectAll()
+    fun getResults(pollId: String): PollResults = transaction {
+        val rows = Responses.selectAll()
             .where { Responses.pollId eq pollId }
-            .groupBy { it[Responses.answer] }
+            .toList()
+
+        val results = rows.groupBy { it[Responses.answer] }
             .mapValues { it.value.size }
+
+        val byLanguage = rows.groupBy { it[Responses.language] }
+            .mapValues { it.value.size }
+
+        val resultsByLanguage = rows.groupBy { it[Responses.answer] }
+            .mapValues { (_, answerRows) ->
+                answerRows.groupBy { it[Responses.language] }
+                    .mapValues { it.value.size }
+            }
+
+        PollResults(pollId, results, byLanguage, resultsByLanguage)
     }
 }

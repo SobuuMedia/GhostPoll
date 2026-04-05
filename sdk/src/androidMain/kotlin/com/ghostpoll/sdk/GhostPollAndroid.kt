@@ -20,11 +20,18 @@ private const val DIALOG_TAG = "ghostpoll_dialog"
  *
  * @param context Application or Activity context. The SDK stores the application context.
  * @param serverUrl Base URL of your GhostPoll server (no trailing slash).
+ * @param apiKey    SDK API key from your GhostPoll dashboard (Settings → API Keys).
+ *                  Required in cloud/SaaS mode; omit for self-hosted servers.
  * @param language Optional IETF language tag (e.g. "en", "es"). Auto-detected if null.
  */
-fun GhostPoll.init(context: Context, serverUrl: String, language: String? = null) {
+fun GhostPoll.init(
+    context: Context,
+    serverUrl: String,
+    apiKey: String? = null,
+    language: String? = null
+) {
     _androidContext = context.applicationContext
-    init(serverUrl, language)
+    init(serverUrl, apiKey, language)
 }
 
 /**

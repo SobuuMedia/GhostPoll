@@ -3,6 +3,9 @@ package com.sobuu.ghostpoll.features.home
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,12 +40,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.sobuu.ghostpoll.Poll
+import com.sobuu.ghostpoll.PollResults
 import com.sobuu.ghostpoll.ui.IconArchive
 import com.sobuu.ghostpoll.ui.IconArrowBack
 import com.sobuu.ghostpoll.ui.IconArrowForward
@@ -374,7 +382,7 @@ private fun ErrorState(message: String, onRetry: () -> Unit, retryLabel: String)
 private fun PollColumn(
     title: String,
     polls: List<Poll>,
-    results: Map<String, Map<String, Int>>,
+    results: Map<String, PollResults>,
     timeLabel: (Poll) -> TimeLabel,
     showEmptyResults: Boolean,
     modifier: Modifier = Modifier,
@@ -410,11 +418,16 @@ private fun PollColumn(
 
         if (polls.isNotEmpty()) {
             val poll = polls.getOrNull(page) ?: return@Column
-            val pollResults = if (showEmptyResults) emptyMap() else (results[poll.id] ?: emptyMap())
+            val fullResults = if (showEmptyResults) null else results[poll.id]
+            val pollResults = fullResults?.results ?: emptyMap()
+            val byLanguage = fullResults?.byLanguage ?: emptyMap()
+            val resultsByLanguage = fullResults?.resultsByLanguage ?: emptyMap()
 
             PollCard(
                 poll = poll,
                 results = pollResults,
+                byLanguage = byLanguage,
+                resultsByLanguage = resultsByLanguage,
                 timeLabel = timeLabel(poll),
                 onArchive = onArchive?.let { archive -> { archive(poll) } },
                 modifier = Modifier.weight(1f)
@@ -491,6 +504,38 @@ private fun languageFlag(lang: String): DrawableResource = when (lang) {
 }
 
 @Composable
+private fun LanguageBreakdownTooltip(breakdown: Map<String, Int>, total: Int) {
+    Column(
+        modifier = Modifier
+            .shadow(8.dp, RoundedCornerShape(8.dp))
+            .background(Color.White, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        breakdown.entries.sortedByDescending { it.value }.forEach { (lang, count) ->
+            val pct = if (total > 0) (count.toFloat() / total * 100).toInt() else 0
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Image(
+                    painter = painterResource(languageFlag(lang)),
+                    contentDescription = lang,
+                    modifier = Modifier
+                        .size(width = 16.dp, height = 11.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                )
+                Text(
+                    text = "$lang: $count ($pct%)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF374151)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun LanguageChip(code: String) {
     Image(
         painter = painterResource(languageFlag(code)),
@@ -547,6 +592,8 @@ private fun PollTypeBadge(multipleChoice: Boolean) {
 private fun PollCard(
     poll: Poll,
     results: Map<String, Int>,
+    byLanguage: Map<String, Int> = emptyMap(),
+    resultsByLanguage: Map<String, Map<String, Int>> = emptyMap(),
     timeLabel: TimeLabel,
     onArchive: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -554,6 +601,7 @@ private fun PollCard(
     val translation = poll.translations.firstOrNull()
     val options = translation?.options ?: emptyList()
     val maxCount = results.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+    val isMultilingual = byLanguage.size > 1
 
     Column(
         modifier = modifier
@@ -604,6 +652,8 @@ private fun PollCard(
                     val count = results[option] ?: 0
                     val fraction = (count.toFloat() / maxCount).coerceIn(0.05f, 1f)
                     val color = optionColors[index % optionColors.size]
+                    val barInteraction = remember { MutableInteractionSource() }
+                    val isBarHovered by barInteraction.collectIsHoveredAsState()
                     Box(
                         modifier = Modifier.fillMaxWidth().height(52.dp).padding(vertical = 8.dp),
                         contentAlignment = Alignment.CenterStart
@@ -613,7 +663,8 @@ private fun PollCard(
                                 .fillMaxWidth(if (hasResults) fraction else 0f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(50))
-                                .background(color),
+                                .background(color)
+                                .hoverable(barInteraction),
                             contentAlignment = Alignment.Center
                         ) {
                             if (hasResults && count > 0) {
@@ -624,6 +675,21 @@ private fun PollCard(
                                 )
                             }
                         }
+                        if (isBarHovered && isMultilingual) {
+                            val langBreakdown = resultsByLanguage[option] ?: emptyMap()
+                            if (langBreakdown.isNotEmpty()) {
+                                Popup(
+                                    alignment = Alignment.BottomStart,
+                                    offset = IntOffset(0, -4),
+                                    properties = PopupProperties(focusable = false)
+                                ) {
+                                    LanguageBreakdownTooltip(
+                                        breakdown = langBreakdown,
+                                        total = count
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -632,16 +698,34 @@ private fun PollCard(
         // Bottom row: total responses (left) + archive button (right, finished only)
         if (hasResults || onArchive != null) {
             Spacer(modifier = Modifier.height(8.dp))
+            val totalInteraction = remember { MutableInteractionSource() }
+            val isTotalHovered by totalInteraction.collectIsHoveredAsState()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (hasResults) "${stringResource(Res.string.total_responses)}: ${results.values.sum()}" else "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                    modifier = Modifier.weight(1f).padding(start = 4.dp)
-                )
+                Box(
+                    modifier = Modifier.weight(1f).hoverable(totalInteraction)
+                ) {
+                    Text(
+                        text = if (hasResults) "${stringResource(Res.string.total_responses)}: ${results.values.sum()}" else "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                    if (isTotalHovered && isMultilingual && byLanguage.isNotEmpty()) {
+                        Popup(
+                            alignment = Alignment.BottomStart,
+                            offset = IntOffset(0, -4),
+                            properties = PopupProperties(focusable = false)
+                        ) {
+                            LanguageBreakdownTooltip(
+                                breakdown = byLanguage,
+                                total = results.values.sum()
+                            )
+                        }
+                    }
+                }
                 if (onArchive != null) {
                     TextButton(
                         onClick = onArchive,

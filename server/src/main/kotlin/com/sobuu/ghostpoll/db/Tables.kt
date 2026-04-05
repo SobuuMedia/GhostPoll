@@ -53,3 +53,16 @@ object Responses : Table() {
     val timestamp = long("timestamp")
     override val primaryKey = PrimaryKey(id)
 }
+
+/**
+ * Stores the single project API key used by SDK clients to authenticate requests.
+ * Seeded automatically on first startup. Rotatable via the admin endpoint.
+ */
+object ApiKeys : Table("api_keys") {
+    /** The key value — format: "gp_" + 64 hex chars. */
+    val keyValue = varchar("key_value", 67)
+
+    /** Unix epoch milliseconds when this key was generated. */
+    val createdAt = long("created_at")
+    override val primaryKey = PrimaryKey(keyValue)
+}

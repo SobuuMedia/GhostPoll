@@ -8,4 +8,7 @@ package com.ghostpoll.sdk
  * Implements [SeenPollsStoreContract] so tests can inject a [FakeSeenPollsStore]
  * in place of the real platform implementation.
  */
-internal expect class SeenPollsStore() : SeenPollsStoreContract
+internal expect class SeenPollsStore() : SeenPollsStoreContract {
+    override fun hasSeenPoll(pollId: String): Boolean
+    override fun markAsSeen(pollId: String)
+}

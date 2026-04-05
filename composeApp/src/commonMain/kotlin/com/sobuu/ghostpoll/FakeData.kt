@@ -207,21 +207,119 @@ object FakeData {
             )
         }
 
-    val results: Map<String, Map<String, Int>> = mapOf(
-        "sim-a01" to mapOf(
-            "Home office" to 142, "Co-working space" to 38, "Hybrid" to 95, "No preference" to 22
+    val results: Map<String, PollResults> = mapOf(
+
+        // ── sim-a01: en / es / fr (remote work setup) ──────────────────────
+        "sim-a01" to PollResults(
+            pollId = "sim-a01",
+            results = mapOf(
+                // English options
+                "Home office" to 96,
+                "Co-working space" to 25,
+                "Hybrid" to 64,
+                "No preference" to 15,
+                // Spanish options
+                "Oficina en casa" to 46,
+                "Coworking" to 13,
+                "Híbrido" to 31,
+                "Sin preferencia" to 7,
+                // French options
+                "Bureau à domicile" to 35,
+                "Espace de coworking" to 11,
+                "Hybride" to 24,
+                "Pas de préférence" to 9
+            ),
+            byLanguage = mapOf("en" to 200, "es" to 97, "fr" to 79),
+            resultsByLanguage = mapOf(
+                "Home office" to mapOf("en" to 96),
+                "Co-working space" to mapOf("en" to 25),
+                "Hybrid" to mapOf("en" to 64),
+                "No preference" to mapOf("en" to 15),
+                "Oficina en casa" to mapOf("es" to 46),
+                "Coworking" to mapOf("es" to 13),
+                "Híbrido" to mapOf("es" to 31),
+                "Sin preferencia" to mapOf("es" to 7),
+                "Bureau à domicile" to mapOf("fr" to 35),
+                "Espace de coworking" to mapOf("fr" to 11),
+                "Hybride" to mapOf("fr" to 24),
+                "Pas de préférence" to mapOf("fr" to 9)
+            )
         ),
-        "sim-a02" to mapOf(
-            "9:00 AM" to 28, "11:00 AM" to 95, "2:00 PM" to 76, "4:00 PM" to 44
+
+        // ── sim-a02: en / ja / zh (meeting time) ───────────────────────────
+        "sim-a02" to PollResults(
+            pollId = "sim-a02",
+            results = mapOf(
+                // English options
+                "9:00 AM" to 18, "11:00 AM" to 62, "2:00 PM" to 48, "4:00 PM" to 28,
+                // Japanese options
+                "午前9時" to 6, "午前11時" to 21, "午後2時" to 17, "午後4時" to 9,
+                // Chinese options
+                "上午9点" to 4, "上午11点" to 12, "下午2点" to 11, "下午4点" to 7
+            ),
+            byLanguage = mapOf("en" to 156, "ja" to 53, "zh" to 34),
+            resultsByLanguage = mapOf(
+                "9:00 AM" to mapOf("en" to 18),
+                "11:00 AM" to mapOf("en" to 62),
+                "2:00 PM" to mapOf("en" to 48),
+                "4:00 PM" to mapOf("en" to 28),
+                "午前9時" to mapOf("ja" to 6),
+                "午前11時" to mapOf("ja" to 21),
+                "午後2時" to mapOf("ja" to 17),
+                "午後4時" to mapOf("ja" to 9),
+                "上午9点" to mapOf("zh" to 4),
+                "上午11点" to mapOf("zh" to 12),
+                "下午2点" to mapOf("zh" to 11),
+                "下午4点" to mapOf("zh" to 7)
+            )
         ),
-        "sim-f01" to mapOf(
-            "Team building" to 67,
-            "Hackathon" to 112,
-            "Annual retreat" to 45,
-            "Training workshop" to 83
+
+        // ── sim-f01: en / pt (company event) ───────────────────────────────
+        "sim-f01" to PollResults(
+            pollId = "sim-f01",
+            results = mapOf(
+                // English options
+                "Team building" to 46,
+                "Hackathon" to 75,
+                "Annual retreat" to 30,
+                "Training workshop" to 57,
+                // Portuguese options
+                "Team building" to 21,
+                "Hackathon" to 37,
+                "Retiro anual" to 15,
+                "Workshop de formação" to 26
+            ),
+            byLanguage = mapOf("en" to 208, "pt" to 99),
+            resultsByLanguage = mapOf(
+                "Team building" to mapOf("en" to 46, "pt" to 21),
+                "Hackathon" to mapOf("en" to 75, "pt" to 37),
+                "Annual retreat" to mapOf("en" to 30),
+                "Training workshop" to mapOf("en" to 57),
+                "Retiro anual" to mapOf("pt" to 15),
+                "Workshop de formação" to mapOf("pt" to 26)
+            )
         ),
-        "sim-f02" to mapOf(
-            "Excellent" to 54, "Good" to 118, "Fair" to 63, "Poor" to 21
+
+        // ── sim-f02: en / ar (internal communication) ──────────────────────
+        "sim-f02" to PollResults(
+            pollId = "sim-f02",
+            results = mapOf(
+                // English options
+                "Excellent" to 37, "Good" to 82, "Fair" to 44, "Poor" to 14,
+                // Arabic options
+                "ممتاز" to 17, "جيد" to 36, "مقبول" to 19, "ضعيف" to 7
+            ),
+            byLanguage = mapOf("en" to 177, "ar" to 79),
+            resultsByLanguage = mapOf(
+                "Excellent" to mapOf("en" to 37),
+                "Good" to mapOf("en" to 82),
+                "Fair" to mapOf("en" to 44),
+                "Poor" to mapOf("en" to 14),
+                "ممتاز" to mapOf("ar" to 17),
+                "جيد" to mapOf("ar" to 36),
+                "مقبول" to mapOf("ar" to 19),
+                "ضعيف" to mapOf("ar" to 7)
+            )
         ),
     )
 }

@@ -5,7 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -37,23 +37,27 @@ internal class GhostPollDialogFragment : DialogFragment() {
             )
             val scope = rememberCoroutineScope()
 
-            // Wrap in MaterialTheme so the dialog looks correct even in XML-based apps
-            // that haven't composed a theme higher up the tree.
-            MaterialTheme {
-                GhostPollDialogContent(
-                    poll = poll,
-                    onDismiss = {
-                        GhostPoll.seenPolls.markAsSeen(poll.id)
-                        dismissAllowingStateLoss()
-                    },
-                    onSubmit = { answers ->
-                        scope.launch {
-                            GhostPoll.submit(poll.id, answers)
-                            withContext(Dispatchers.Main) { dismissAllowingStateLoss() }
-                        }
+            // Use developer-supplied colors if set, otherwise auto-detect dark/light mode.
+            val colors = GhostPoll.dialogColors
+                ?: if (isSystemInDarkTheme()) GhostPollDefaults.darkColors()
+                else GhostPollDefaults.lightColors()
+
+            // GhostPollDialogContent applies its own MaterialTheme internally,
+            // so no wrapper is needed here.
+            GhostPollDialogContent(
+                poll = poll,
+                colors = colors,
+                onDismiss = {
+                    GhostPoll.seenPolls.markAsSeen(poll.id)
+                    dismissAllowingStateLoss()
+                },
+                onSubmit = { answers ->
+                    scope.launch {
+                        GhostPoll.submit(poll.id, answers)
+                        withContext(Dispatchers.Main) { dismissAllowingStateLoss() }
                     }
-                )
-            }
+                }
+            )
         }
     }
 
