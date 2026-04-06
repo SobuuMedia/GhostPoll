@@ -69,6 +69,9 @@
     <!-- Settings -->
     <string name="settings">設定</string>
     <string name="settings_language">ダッシュボードの言語</string>
+    <string name="settings_appearance">外観</string>
+    <string name="settings_dark_mode">ダークモード</string>
+    <string name="settings_dark_mode_hint">変更はブラウザに自動保存されます</string>
     <string name="settings_api_key">APIキー</string>
     <string name="settings_api_key_hint">GhostPollサーバーへの認証に、SDKでこのキーを使用してください。</string>
     <string name="api_key_copy">コピー</string>

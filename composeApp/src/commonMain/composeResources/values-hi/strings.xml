@@ -69,6 +69,9 @@
     <!-- Settings -->
     <string name="settings">सेटिंग्स</string>
     <string name="settings_language">डैशबोर्ड भाषा</string>
+    <string name="settings_appearance">स्वरूप</string>
+    <string name="settings_dark_mode">डार्क मोड</string>
+    <string name="settings_dark_mode_hint">परिवर्तन आपके ब्राउज़र में स्वचालित रूप से सहेजे जाते हैं</string>
     <string name="settings_api_key">API की</string>
     <string name="settings_api_key_hint">अपने GhostPoll सर्वर से प्रमाणीकरण के लिए SDK में यह की उपयोग करें।</string>
     <string name="api_key_copy">कॉपी करें</string>

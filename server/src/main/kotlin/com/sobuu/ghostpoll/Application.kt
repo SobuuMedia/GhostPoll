@@ -172,12 +172,9 @@ internal fun isValidToken(token: String?): Boolean {
 fun main() {
     val adminUser = System.getenv("ADMIN_USERNAME")
     val adminPass = System.getenv("ADMIN_PASSWORD")
-    if (adminUser == null || adminPass == null) {
-        System.err.println(
-            "[WARN] ADMIN_USERNAME or ADMIN_PASSWORD environment variable is not set. " +
-                    "Falling back to insecure defaults. " +
-                    "Set both variables before any production deployment."
-        )
+    if (adminUser.isNullOrBlank() || adminPass.isNullOrBlank()) {
+        System.err.println("ERROR: ADMIN_USERNAME and ADMIN_PASSWORD environment variables must be set.")
+        kotlin.system.exitProcess(1)
     }
     DatabaseFactory.init()
     embeddedServer(Netty, port = 9000, host = "0.0.0.0") {
@@ -261,8 +258,8 @@ fun Application.configureServer() {
                     )
                     return@post
                 }
-                val adminUser = System.getenv("ADMIN_USERNAME") ?: "admin"
-                val adminPass = System.getenv("ADMIN_PASSWORD") ?: "ghostpoll"
+                val adminUser = System.getenv("ADMIN_USERNAME")!!
+                val adminPass = System.getenv("ADMIN_PASSWORD")!!
                 if (req.username == adminUser && req.password == adminPass) {
                     val token = UUID.randomUUID().toString()
                     synchronized(sessions) {

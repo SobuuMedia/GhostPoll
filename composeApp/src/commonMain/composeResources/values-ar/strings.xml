@@ -69,6 +69,9 @@
     <!-- Settings -->
     <string name="settings">الإعدادات</string>
     <string name="settings_language">لغة لوحة التحكم</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_dark_mode">الوضع الداكن</string>
+    <string name="settings_dark_mode_hint">يتم حفظ التغييرات تلقائيًا في متصفحك</string>
     <string name="settings_api_key">مفتاح API</string>
     <string name="settings_api_key_hint">استخدم هذا المفتاح في SDK للمصادقة مع خادم GhostPoll الخاص بك.</string>
     <string name="api_key_copy">نسخ</string>

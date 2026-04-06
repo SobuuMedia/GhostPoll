@@ -69,6 +69,9 @@
     <!-- Settings -->
     <string name="settings">Paramètres</string>
     <string name="settings_language">Langue du tableau de bord</string>
+    <string name="settings_appearance">Apparence</string>
+    <string name="settings_dark_mode">Mode sombre</string>
+    <string name="settings_dark_mode_hint">Les modifications sont enregistrées automatiquement dans votre navigateur</string>
     <string name="settings_api_key">Clé API</string>
     <string name="settings_api_key_hint">Utilisez cette clé dans le SDK pour vous authentifier auprès de votre serveur GhostPoll.</string>
     <string name="api_key_copy">Copier</string>

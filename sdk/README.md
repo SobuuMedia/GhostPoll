@@ -157,6 +157,43 @@ kotlin {
 Gradle resolves the correct variant (Android AAR, JVM JAR, iOS klib, etc.) automatically based on
 your build targets.
 
+#### KMP with a shared library module (monorepo / multi-module)
+
+If your project is split into a shared KMP library (e.g. `:composeApp`) and a thin Android app
+module (e.g. `:androidApp`) that depends on it, you only need to declare the SDK **once**.
+
+In the **shared library module**, use `api(...)` instead of `implementation(...)`:
+
+```kotlin
+// composeApp/build.gradle.kts
+kotlin {
+  sourceSets {
+    commonMain.dependencies {
+      api("com.ghostpoll:sdk:0.1.0")   // ← api, not implementation
+    }
+  }
+}
+```
+
+`api` exposes the SDK on the compile classpath of any module that depends on `:composeApp`, so the
+Android app module can call `GhostPoll.init(context, ...)` without a second dependency declaration:
+
+```kotlin
+// androidApp/build.gradle.kts
+dependencies {
+  implementation(projects.composeApp)
+  // no separate GhostPoll SDK entry needed
+}
+```
+
+> **When to use `implementation` vs `api`**
+>
+> Use `implementation` (the default) when the SDK is an internal detail of the shared module and
+> consuming modules don't need to reference its types directly. Use `api` when consuming modules
+> need to call SDK APIs (e.g., `GhostPoll.init`) or reference SDK types in their own code. For
+> most GhostPoll integrations — where only the shared module uses `GhostPollHost` and the app
+> module calls `GhostPoll.init` — `api` is the right choice.
+
 **Minimum requirements:**
 
 - Android: `minSdk 24`, JDK 17

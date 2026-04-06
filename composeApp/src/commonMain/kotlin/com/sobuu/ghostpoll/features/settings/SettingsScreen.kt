@@ -82,6 +82,9 @@ import ghostpoll.composeapp.generated.resources.rotate
 import ghostpoll.composeapp.generated.resources.settings
 import ghostpoll.composeapp.generated.resources.settings_api_key
 import ghostpoll.composeapp.generated.resources.settings_api_key_hint
+import ghostpoll.composeapp.generated.resources.settings_appearance
+import ghostpoll.composeapp.generated.resources.settings_dark_mode
+import ghostpoll.composeapp.generated.resources.settings_dark_mode_hint
 import ghostpoll.composeapp.generated.resources.settings_language
 import ghostpoll.composeapp.generated.resources.simulation_mode
 import ghostpoll.composeapp.generated.resources.simulation_mode_hint
@@ -157,6 +160,11 @@ fun SettingsScreen(
             }
         }
 
+        AppearanceSection(
+            isDarkMode = viewModel.isDarkMode,
+            onToggle = viewModel::setDarkMode
+        )
+
         ApiKeySection(
             apiKey = viewModel.apiKey,
             isLoading = viewModel.isLoadingKey,
@@ -198,6 +206,43 @@ private fun TopBar(onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.padding(start = 4.dp)
         )
+    }
+}
+
+@Composable
+private fun AppearanceSection(isDarkMode: Boolean, onToggle: (Boolean) -> Unit) {
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+    Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+        Text(
+            text = stringResource(Res.string.settings_appearance),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                Text(
+                    text = stringResource(Res.string.settings_dark_mode),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(Res.string.settings_dark_mode_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                )
+            }
+            Switch(
+                checked = isDarkMode,
+                onCheckedChange = onToggle,
+                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+            )
+        }
     }
 }
 

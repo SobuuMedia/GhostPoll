@@ -6,6 +6,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sobuu.ghostpoll.PollClient
+import com.sobuu.ghostpoll.ThemeConfig
+import com.sobuu.ghostpoll.loadBooleanPreference
+import com.sobuu.ghostpoll.saveBooleanPreference
 import kotlinx.coroutines.launch
 
 sealed class ApiKeyError {
@@ -13,11 +16,14 @@ sealed class ApiKeyError {
     data object Rotate : ApiKeyError()
 }
 
+private const val KEY_DARK_MODE = "dark_mode"
+
 class SettingsViewModel : ViewModel() {
     var locale by mutableStateOf("en")
         private set
 
     val isSimulationEnabled get() = com.sobuu.ghostpoll.SimulationConfig.isEnabled
+    val isDarkMode get() = ThemeConfig.isDarkMode
 
     var apiKey by mutableStateOf<String?>(null)
         private set
@@ -26,8 +32,17 @@ class SettingsViewModel : ViewModel() {
     var keyError by mutableStateOf<ApiKeyError?>(null)
         private set
 
+    init {
+        ThemeConfig.isDarkMode = loadBooleanPreference(KEY_DARK_MODE)
+    }
+
     fun changeLocale(code: String) {
         locale = code
+    }
+
+    fun setDarkMode(enabled: Boolean) {
+        ThemeConfig.isDarkMode = enabled
+        saveBooleanPreference(KEY_DARK_MODE, enabled)
     }
 
     fun setSimulationEnabled(enabled: Boolean) {

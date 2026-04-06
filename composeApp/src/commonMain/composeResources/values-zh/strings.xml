@@ -69,6 +69,9 @@
     <!-- Settings -->
     <string name="settings">设置</string>
     <string name="settings_language">仪表板语言</string>
+    <string name="settings_appearance">外观</string>
+    <string name="settings_dark_mode">深色模式</string>
+    <string name="settings_dark_mode_hint">更改将自动保存在您的浏览器中</string>
     <string name="settings_api_key">API 密钥</string>
     <string name="settings_api_key_hint">在 SDK 中使用此密钥，以便与您的 GhostPoll 服务器进行身份验证。</string>
     <string name="api_key_copy">复制</string>
