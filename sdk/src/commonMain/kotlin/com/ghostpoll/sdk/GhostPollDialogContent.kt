@@ -31,6 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.ghostpoll.sdk.resources.Res
+import com.ghostpoll.sdk.resources.cancel
+import com.ghostpoll.sdk.resources.done
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The poll dialog UI — shared by [GhostPollHost] (Compose Multiplatform) and
@@ -134,7 +138,7 @@ internal fun GhostPollDialogContent(
                             contentColor = colors.primaryColor
                         )
                     ) {
-                        Text("Cancel")
+                        Text(stringResource(Res.string.cancel))
                     }
                     Spacer(Modifier.width(8.dp))
                     Button(
@@ -147,7 +151,7 @@ internal fun GhostPollDialogContent(
                             disabledContentColor = colors.onPrimaryColor.copy(alpha = 0.38f)
                         )
                     ) {
-                        Text("Done")
+                        Text(stringResource(Res.string.done))
                     }
                 }
             }

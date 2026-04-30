@@ -74,6 +74,7 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.ui)
+            implementation(compose.components.resources)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
@@ -96,6 +97,12 @@ kotlin {
             implementation(libs.ktor.client.wasm)
         }
     }
+}
+
+compose.resources {
+    publicResClass = false
+    packageOfResClass = "com.ghostpoll.sdk.resources"
+    generateResClass = auto
 }
 
 android {
