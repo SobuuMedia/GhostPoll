@@ -8,6 +8,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -50,7 +51,7 @@ data class LoginRequest(val username: String, val password: String)
 
 /** Token returned on successful login. */
 @Serializable
-data class LoginResponse(val token: String)
+data class LoginResponse(val token: String, val role: String)
 
 /** Payload for creating a new poll. */
 @Serializable
@@ -80,12 +81,27 @@ private data class SubmitResponseRequest(
     val language: String = "en"
 )
 
+/** Thrown when the server returns a non-2xx status. */
+class ApiException(val statusCode: Int, message: String) : Exception(message)
+
 /** Thrown by [PollClient.login] when the server returns HTTP 401. */
 class InvalidCredentialsException : Exception("Invalid credentials")
+
+/** Standard error envelope returned by the server. */
+@Serializable
+private data class ErrorBody(val error: String)
 
 /** The project API key returned by the admin endpoints. */
 @Serializable
 data class ApiKeyResponse(val key: String)
+
+/** A user account in the admin dashboard. */
+@Serializable
+data class UserInfo(val username: String, val role: String, val createdAt: Long)
+
+/** Payload for creating a new user (admin only). */
+@Serializable
+data class CreateUserRequest(val username: String, val password: String, val role: String)
 
 /** Selects which server implementation the dashboard and SDK talk to. */
 enum class ServerBackend { KTOR, PHP }
@@ -179,6 +195,18 @@ object PollClient {
         }
     }
 
+    /** Throws [ApiException] if [response] is not a 2xx status. */
+    private suspend fun checkStatus(response: io.ktor.client.statement.HttpResponse) {
+        if (response.status.value < 200 || response.status.value >= 300) {
+            val msg = try {
+                response.body<ErrorBody>().error
+            } catch (_: Exception) {
+                "Request failed (HTTP ${response.status.value})"
+            }
+            throw ApiException(response.status.value, msg)
+        }
+    }
+
     // -----------------------------------------------------------------------
     // Public endpoints
     // -----------------------------------------------------------------------
@@ -219,10 +247,13 @@ object PollClient {
      * Fetches all polls including all language translations (admin endpoint).
      * Requires a valid [token].
      */
-    suspend fun fetchAdminPolls(): List<Poll> =
-        client.get("$BASE_URL/admin/polls") {
+    suspend fun fetchAdminPolls(): List<Poll> {
+        val response = client.get("$BASE_URL/admin/polls") {
             header(HttpHeaders.Authorization, "Bearer $token")
-        }.body()
+        }
+        checkStatus(response)
+        return response.body()
+    }
 
     /**
      * Creates a new poll (admin endpoint).
@@ -231,12 +262,15 @@ object PollClient {
      * @param request Poll content and scheduling details.
      * @return The newly created [Poll] including its generated ID.
      */
-    suspend fun createPoll(request: CreatePollRequest): Poll =
-        client.post("$BASE_URL/admin/polls") {
+    suspend fun createPoll(request: CreatePollRequest): Poll {
+        val response = client.post("$BASE_URL/admin/polls") {
             contentType(ContentType.Application.Json)
             header(HttpHeaders.Authorization, "Bearer $token")
             setBody(request)
-        }.body()
+        }
+        checkStatus(response)
+        return response.body()
+    }
 
     /**
      * Fetches aggregated vote counts for a poll (admin endpoint).
@@ -244,10 +278,13 @@ object PollClient {
      *
      * @param pollId UUID of the poll to query.
      */
-    suspend fun getPollResults(pollId: String): PollResults =
-        client.get("$BASE_URL/admin/polls/$pollId/results") {
+    suspend fun getPollResults(pollId: String): PollResults {
+        val response = client.get("$BASE_URL/admin/polls/$pollId/results") {
             header(HttpHeaders.Authorization, "Bearer $token")
-        }.body()
+        }
+        checkStatus(response)
+        return response.body()
+    }
 
     /**
      * Submits a vote for a poll (public endpoint, no auth required).
@@ -267,10 +304,13 @@ object PollClient {
      * Fetches the project API key (admin endpoint).
      * Requires a valid [token].
      */
-    suspend fun getApiKey(): ApiKeyResponse =
-        client.get("$BASE_URL/admin/api-key") {
+    suspend fun getApiKey(): ApiKeyResponse {
+        val response = client.get("$BASE_URL/admin/api-key") {
             header(HttpHeaders.Authorization, "Bearer $token")
-        }.body()
+        }
+        checkStatus(response)
+        return response.body()
+    }
 
     /**
      * Rotates the project API key (admin endpoint).
@@ -278,10 +318,50 @@ object PollClient {
      *
      * @return [ApiKeyResponse] containing the newly generated key.
      */
-    suspend fun rotateApiKey(): ApiKeyResponse =
-        client.post("$BASE_URL/admin/api-key/rotate") {
+    suspend fun rotateApiKey(): ApiKeyResponse {
+        val response = client.post("$BASE_URL/admin/api-key/rotate") {
             header(HttpHeaders.Authorization, "Bearer $token")
-        }.body()
+        }
+        checkStatus(response)
+        return response.body()
+    }
+
+    /**
+     * Fetches all user accounts (admin only).
+     * Requires a valid [token].
+     */
+    suspend fun fetchUsers(): List<UserInfo> {
+        val response = client.get("$BASE_URL/admin/users") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        checkStatus(response)
+        return response.body()
+    }
+
+    /**
+     * Creates a new user account (admin only).
+     * Requires a valid [token].
+     */
+    suspend fun createUser(request: CreateUserRequest): UserInfo {
+        val response = client.post("$BASE_URL/admin/users") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(request)
+        }
+        checkStatus(response)
+        return response.body()
+    }
+
+    /**
+     * Deletes a user account (admin only).
+     * Requires a valid [token].
+     */
+    suspend fun deleteUser(username: String) {
+        val response = client.delete("$BASE_URL/admin/users/$username") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        checkStatus(response)
+    }
 
     /** Clears the in-memory session token (call on logout). */
     fun clearToken() {

@@ -5,7 +5,15 @@
 
 RewriteEngine On
 RewriteBase /
-RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Apache strips the Authorization header on CGI/FastCGI. SetEnvIf preserves the
+# full header value (including the space after "Bearer"); RewriteRule [E=...]
+# truncates the value at the first whitespace. Wrapped in IfModule so the
+# .htaccess doesn't 500 on hosts where mod_setenvif overrides aren't allowed.
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>
+
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [QSA,L]

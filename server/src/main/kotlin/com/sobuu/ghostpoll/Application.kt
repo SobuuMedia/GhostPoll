@@ -1,6 +1,7 @@
 package com.sobuu.ghostpoll
 
 import com.sobuu.ghostpoll.db.ApiKeys
+import com.sobuu.ghostpoll.db.AppUsers
 import com.sobuu.ghostpoll.db.DatabaseFactory
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -19,6 +20,7 @@ import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -90,7 +92,7 @@ data class LoginRequest(val username: String, val password: String)
 
 /** Successful login response. */
 @Serializable
-data class LoginResponse(val token: String)
+data class LoginResponse(val token: String, val role: String)
 
 /** Aggregated vote counts for a poll, with per-language breakdown. */
 @Serializable
@@ -122,7 +124,12 @@ data class ErrorResponse(val error: String)
  * Tokens expire after [TOKEN_TTL_MS] milliseconds. All access is
  * synchronised on [sessions] to prevent data races under concurrent requests.
  */
-private data class Session(val token: String, val expiresAt: Long)
+internal data class Session(
+    val token: String,
+    val username: String,
+    val role: String,
+    val expiresAt: Long
+)
 
 private val sessions = mutableListOf<Session>()
 
@@ -131,6 +138,9 @@ private const val TOKEN_TTL_MS = 8L * 60 * 60 * 1_000
 
 /** Languages accepted by the API. */
 val ALLOWED_LANGUAGES = setOf("en", "es", "fr", "de", "pt", "it", "zh", "ja", "ko", "ar")
+
+/** Allowed user roles. */
+private val VALID_ROLES = setOf("admin", "editor", "viewer")
 
 // ---------------------------------------------------------------------------
 // API key validation
@@ -153,16 +163,37 @@ internal fun bearerToken(authHeader: String?): String? =
     authHeader?.removePrefix("Bearer ")?.trim()?.takeIf { it.isNotEmpty() }
 
 /**
- * Returns `true` if [token] exists in the session store and has not expired.
- * Expired sessions are pruned as a side-effect of this call.
+ * Finds a valid (non-expired) session for [token], pruning expired sessions as a side-effect.
+ * Returns the [Session] if found, or `null`.
  */
-internal fun isValidToken(token: String?): Boolean {
-    if (token == null) return false
+internal fun getSession(token: String?): Session? {
+    if (token == null) return null
     val now = System.currentTimeMillis()
     synchronized(sessions) {
         sessions.removeAll { it.expiresAt < now }
-        return sessions.any { it.token == token }
+        return sessions.firstOrNull { it.token == token }
     }
+}
+
+/**
+ * Returns `true` if [token] has one of the [requiredRoles].
+ * Responds with the appropriate HTTP error and returns `false` on failure.
+ */
+private suspend fun requireRole(
+    call: io.ktor.server.application.ApplicationCall,
+    token: String?,
+    vararg requiredRoles: String
+): Boolean {
+    val session = getSession(token)
+    if (session == null) {
+        call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Unauthorized"))
+        return false
+    }
+    if (session.role !in requiredRoles) {
+        call.respond(HttpStatusCode.Forbidden, ErrorResponse("Insufficient permissions"))
+        return false
+    }
+    return true
 }
 
 // ---------------------------------------------------------------------------
@@ -172,11 +203,16 @@ internal fun isValidToken(token: String?): Boolean {
 fun main() {
     val adminUser = System.getenv("ADMIN_USERNAME")
     val adminPass = System.getenv("ADMIN_PASSWORD")
-    if (adminUser.isNullOrBlank() || adminPass.isNullOrBlank()) {
-        System.err.println("ERROR: ADMIN_USERNAME and ADMIN_PASSWORD environment variables must be set.")
+    DatabaseFactory.init(adminUser = adminUser, adminPass = adminPass)
+
+    // Ensure at least one user exists in the database.
+    val userCount = transaction { AppUsers.selectAll().count() }
+    if (userCount == 0L) {
+        System.err.println("ERROR: No users found in the database.")
+        System.err.println("Set ADMIN_USERNAME and ADMIN_PASSWORD environment variables to create the initial admin user.")
         kotlin.system.exitProcess(1)
     }
-    DatabaseFactory.init()
+
     embeddedServer(Netty, port = 9000, host = "0.0.0.0") {
         configureServer()
     }.start(wait = true)
@@ -258,17 +294,27 @@ fun Application.configureServer() {
                     )
                     return@post
                 }
-                val adminUser = System.getenv("ADMIN_USERNAME")!!
-                val adminPass = System.getenv("ADMIN_PASSWORD")!!
-                if (req.username == adminUser && req.password == adminPass) {
-                    val token = UUID.randomUUID().toString()
-                    synchronized(sessions) {
-                        sessions.add(Session(token, System.currentTimeMillis() + TOKEN_TTL_MS))
-                    }
-                    call.respond(LoginResponse(token))
-                } else {
+                val user = UserRepo.findByUsername(req.username)
+                if (user == null) {
                     call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Invalid credentials"))
+                    return@post
                 }
+                if (!UserRepo.verifyPassword(req.username, req.password)) {
+                    call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Invalid credentials"))
+                    return@post
+                }
+                val token = UUID.randomUUID().toString()
+                synchronized(sessions) {
+                    sessions.add(
+                        Session(
+                            token,
+                            user.username,
+                            user.role,
+                            System.currentTimeMillis() + TOKEN_TTL_MS
+                        )
+                    )
+                }
+                call.respond(LoginResponse(token, user.role))
             }
         }
 
@@ -320,22 +366,16 @@ fun Application.configureServer() {
             }
         }
 
-        // --- Admin routes — token validated inline ---
+        // --- Admin routes — role-validated ---
         get("/admin/polls") {
             val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
-            if (!isValidToken(token)) return@get call.respond(
-                HttpStatusCode.Unauthorized,
-                ErrorResponse("Unauthorized")
-            )
+            if (!requireRole(call, token, "admin", "editor", "viewer")) return@get
             call.respond(PollRepo.getAll(null))
         }
 
         post("/admin/polls") {
             val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
-            if (!isValidToken(token)) return@post call.respond(
-                HttpStatusCode.Unauthorized,
-                ErrorResponse("Unauthorized")
-            )
+            if (!requireRole(call, token, "admin", "editor")) return@post
             val request = call.receive<CreatePollRequest>()
             validateCreatePollRequest(request)?.let { msg ->
                 call.respond(HttpStatusCode.BadRequest, ErrorResponse(msg))
@@ -346,10 +386,7 @@ fun Application.configureServer() {
 
         get("/admin/polls/{id}/results") {
             val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
-            if (!isValidToken(token)) return@get call.respond(
-                HttpStatusCode.Unauthorized,
-                ErrorResponse("Unauthorized")
-            )
+            if (!requireRole(call, token, "admin", "editor", "viewer")) return@get
             val pollId = call.parameters["id"]
                 ?: return@get call.respond(
                     HttpStatusCode.BadRequest,
@@ -358,14 +395,29 @@ fun Application.configureServer() {
             call.respond(PollRepo.getResults(pollId))
         }
 
-        // --- API key management (admin) ---
+        delete("/admin/polls/{id}") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!requireRole(call, token, "admin", "editor")) return@delete
+            val pollId = call.parameters["id"]
+                ?: return@delete call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Missing poll id")
+                )
+            val deleted = transaction {
+                PollRepo.deletePoll(pollId)
+            }
+            if (!deleted) {
+                call.respond(HttpStatusCode.NotFound, ErrorResponse("Poll not found"))
+                return@delete
+            }
+            call.respond(mapOf("status" to "ok"))
+        }
+
+        // --- API key management (admin only) ---
 
         get("/admin/api-key") {
             val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
-            if (!isValidToken(token)) return@get call.respond(
-                HttpStatusCode.Unauthorized,
-                ErrorResponse("Unauthorized")
-            )
+            if (!requireRole(call, token, "admin")) return@get
             val key = transaction {
                 ApiKeys.selectAll().firstOrNull()?.get(ApiKeys.keyValue) ?: ""
             }
@@ -374,10 +426,7 @@ fun Application.configureServer() {
 
         post("/admin/api-key/rotate") {
             val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
-            if (!isValidToken(token)) return@post call.respond(
-                HttpStatusCode.Unauthorized,
-                ErrorResponse("Unauthorized")
-            )
+            if (!requireRole(call, token, "admin")) return@post
             val newKey = DatabaseFactory.generateApiKey()
             transaction {
                 ApiKeys.deleteAll()
@@ -387,6 +436,83 @@ fun Application.configureServer() {
                 }
             }
             call.respond(ApiKeyResponse(newKey))
+        }
+
+        // --- User management (admin only) ---
+
+        get("/admin/users") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!requireRole(call, token, "admin")) return@get
+            call.respond(UserRepo.getAll())
+        }
+
+        post("/admin/users") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!requireRole(call, token, "admin")) return@post
+            val body = call.receive<CreateUserRequest>()
+            if (body.username.isBlank() || body.username.length > 64) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Username must be 1-64 characters")
+                )
+                return@post
+            }
+            if (body.password.isBlank() || body.password.length < 4) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Password must be at least 4 characters")
+                )
+                return@post
+            }
+            if (body.role !in VALID_ROLES) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Role must be one of: admin, editor, viewer")
+                )
+                return@post
+            }
+            if (UserRepo.findByUsername(body.username) != null) {
+                call.respond(HttpStatusCode.Conflict, ErrorResponse("User already exists"))
+                return@post
+            }
+            call.respond(UserRepo.create(body))
+        }
+
+        delete("/admin/users/{username}") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!requireRole(call, token, "admin")) return@delete
+            val targetUser = call.parameters["username"]
+                ?: return@delete call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Missing username")
+                )
+            val session = getSession(token)!!
+
+            // Cannot delete self
+            if (targetUser == session.username) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Cannot delete your own account")
+                )
+                return@delete
+            }
+
+            // Cannot delete the last admin
+            val target = UserRepo.findByUsername(targetUser)
+            if (target == null) {
+                call.respond(HttpStatusCode.NotFound, ErrorResponse("User not found"))
+                return@delete
+            }
+            if (target.role == "admin" && UserRepo.countByRole("admin") <= 1) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Cannot delete the last admin user")
+                )
+                return@delete
+            }
+
+            UserRepo.delete(targetUser)
+            call.respond(mapOf("status" to "ok"))
         }
     }
 }

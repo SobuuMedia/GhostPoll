@@ -28,8 +28,13 @@ CREATE TABLE IF NOT EXISTS responses (
 
 -- Tokens are stored in the DB because PHP on shared hosting has no shared memory.
 -- token is 64 hex chars (bin2hex of 32 random bytes)
+-- Run this upgrade if upgrading from an older schema that lacks username/role columns:
+--   DROP TABLE IF EXISTS sessions;
+-- The CREATE below will work for fresh installs; for upgrades see MIGRATION.md.
 CREATE TABLE IF NOT EXISTS sessions (
     token       VARCHAR(64)  NOT NULL PRIMARY KEY,
+    username    VARCHAR(64)  NOT NULL,
+    role        VARCHAR(16)  NOT NULL,
     expires_at  BIGINT       NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -45,4 +50,13 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 CREATE TABLE IF NOT EXISTS api_keys (
     key_value   VARCHAR(67)  NOT NULL PRIMARY KEY,
     created_at  BIGINT       NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- User accounts for the admin dashboard.
+-- The initial admin is seeded from ADMIN_USERNAME / ADMIN_PASSWORD constants.
+CREATE TABLE IF NOT EXISTS users (
+    username      VARCHAR(64)  NOT NULL PRIMARY KEY,
+    password_hash VARCHAR(256) NOT NULL,
+    role          VARCHAR(16)  NOT NULL,
+    created_at    BIGINT       NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

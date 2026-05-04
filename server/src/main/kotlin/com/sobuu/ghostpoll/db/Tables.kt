@@ -55,8 +55,8 @@ object Responses : Table() {
 }
 
 /**
- * Stores the single project API key used by SDK clients to authenticate requests.
- * Seeded automatically on first startup. Rotatable via the admin endpoint.
+ *  Stores the single project API key used by SDK clients to authenticate requests.
+ *  Seeded automatically on first startup. Rotatable via the admin endpoint.
  */
 object ApiKeys : Table("api_keys") {
     /** The key value — format: "gp_" + 64 hex chars. */
@@ -65,4 +65,26 @@ object ApiKeys : Table("api_keys") {
     /** Unix epoch milliseconds when this key was generated. */
     val createdAt = long("created_at")
     override val primaryKey = PrimaryKey(keyValue)
+}
+
+/**
+ * User accounts for the admin dashboard.
+ *
+ * On first startup the admin user is seeded from the ADMIN_USERNAME /
+ * ADMIN_PASSWORD environment variables. Subsequent users are created
+ * through the admin UI by users with the "admin" role.
+ */
+object AppUsers : Table("users") {
+    /** Unique username for login. */
+    val username = varchar("username", 64)
+
+    /** bcrypt hash of the user's password. */
+    val passwordHash = varchar("password_hash", 256)
+
+    /** Role: "admin", "editor", or "viewer". */
+    val role = varchar("role", 16)
+
+    /** Unix epoch milliseconds when this user was created. */
+    val createdAt = long("created_at")
+    override val primaryKey = PrimaryKey(username)
 }

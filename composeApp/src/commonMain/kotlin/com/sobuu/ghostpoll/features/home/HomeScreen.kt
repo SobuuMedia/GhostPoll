@@ -51,9 +51,11 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.sobuu.ghostpoll.Poll
 import com.sobuu.ghostpoll.PollResults
+import com.sobuu.ghostpoll.features.login.LoginState
 import com.sobuu.ghostpoll.ui.IconArchive
 import com.sobuu.ghostpoll.ui.IconArrowBack
 import com.sobuu.ghostpoll.ui.IconArrowForward
+import com.sobuu.ghostpoll.ui.IconPeople
 import com.sobuu.ghostpoll.ui.IconSettings
 import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.active_polls
@@ -130,7 +132,9 @@ fun HomeScreen(
     onViewResults: (String) -> Unit,
     onLogout: () -> Unit,
     onSettings: () -> Unit,
-    onViewArchive: () -> Unit
+    onViewArchive: () -> Unit,
+    onUsers: () -> Unit = {},
+    currentUser: LoginState = LoginState()
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
@@ -138,7 +142,13 @@ fun HomeScreen(
         val isWide = maxWidth >= MULTI_COLUMN_BREAKPOINT
 
         Column(modifier = Modifier.fillMaxSize()) {
-            TopBar(onLogout = onLogout, onSettings = onSettings, onViewArchive = onViewArchive)
+            TopBar(
+                onLogout = onLogout,
+                onSettings = onSettings,
+                onViewArchive = onViewArchive,
+                onUsers = onUsers,
+                showUsers = currentUser.role == "admin"
+            )
 
             when {
                 viewModel.isLoading -> LoadingState()
@@ -280,7 +290,13 @@ private data class TabData(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun TopBar(onLogout: () -> Unit, onSettings: () -> Unit, onViewArchive: () -> Unit) {
+private fun TopBar(
+    onLogout: () -> Unit,
+    onSettings: () -> Unit,
+    onViewArchive: () -> Unit,
+    onUsers: () -> Unit = {},
+    showUsers: Boolean = false
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -305,6 +321,18 @@ private fun TopBar(onLogout: () -> Unit, onSettings: () -> Unit, onViewArchive: 
                     contentDescription = stringResource(Res.string.archived_polls),
                     tint = MaterialTheme.colorScheme.onPrimary
                 )
+            }
+            if (showUsers) {
+                IconButton(
+                    onClick = onUsers,
+                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                ) {
+                    Icon(
+                        imageVector = IconPeople,
+                        contentDescription = "Manage users",
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
             }
             IconButton(
                 onClick = onSettings,

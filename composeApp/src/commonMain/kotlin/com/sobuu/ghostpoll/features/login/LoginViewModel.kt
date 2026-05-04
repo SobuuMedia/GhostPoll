@@ -27,7 +27,7 @@ class LoginViewModel : ViewModel() {
 
     private fun loginUser() {
         if (SimulationConfig.isEnabled) {
-            state = state.copy(loggedIn = true)
+            state = state.copy(loggedIn = true, role = "admin")
             return
         }
         if (state.username.isBlank() || state.password.isBlank()) {
@@ -39,7 +39,7 @@ class LoginViewModel : ViewModel() {
             try {
                 val response = PollClient.login(state.username, state.password)
                 PollClient.token = response.token
-                state = state.copy(isLoading = false, loggedIn = true)
+                state = state.copy(isLoading = false, loggedIn = true, role = response.role)
             } catch (e: InvalidCredentialsException) {
                 state = state.copy(isLoading = false, error = LoginErrors.InvalidCredentials)
             } catch (e: Exception) {

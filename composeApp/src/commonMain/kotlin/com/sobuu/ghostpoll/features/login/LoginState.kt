@@ -5,5 +5,6 @@ data class LoginState(
     val loggedIn: Boolean = false,
     val error: LoginErrors? = null,
     val username: String = "",
-    val password: String = ""
+    val password: String = "",
+    val role: String? = null
 )

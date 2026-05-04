@@ -1,5 +1,6 @@
 package com.sobuu.ghostpoll
 
+import com.sobuu.ghostpoll.db.AppUsers
 import com.sobuu.ghostpoll.db.DatabaseFactory
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
@@ -15,6 +16,9 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
+import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.transactions.transaction
+import org.mindrot.jbcrypt.BCrypt
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -46,6 +50,15 @@ class ApplicationTest {
         dbFile.deleteOnExit()
         application {
             DatabaseFactory.init("jdbc:sqlite:${dbFile.absolutePath}")
+            // Seed a test admin user so login tests work
+            transaction {
+                AppUsers.insert {
+                    it[AppUsers.username] = "admin"
+                    it[passwordHash] = BCrypt.hashpw("ghostpoll", BCrypt.gensalt())
+                    it[AppUsers.role] = "admin"
+                    it[createdAt] = System.currentTimeMillis()
+                }
+            }
             configureServer()
         }
         block()
@@ -683,12 +696,12 @@ class ApplicationTest {
     }
 
     @Test
-    fun `isValidToken returns false for null`() {
-        assertTrue(!isValidToken(null))
+    fun `getSession returns null for null`() {
+        assertNull(getSession(null))
     }
 
     @Test
-    fun `isValidToken returns false for unknown token`() {
-        assertTrue(!isValidToken("unknown-token"))
+    fun `getSession returns null for unknown token`() {
+        assertNull(getSession("unknown-token"))
     }
 }

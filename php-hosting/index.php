@@ -10,13 +10,9 @@ require_once __DIR__ . '/db.php';
 set_exception_handler(function (Throwable $e): void {
     if (!headers_sent()) {
         http_response_code(500);
-        // TODO: remove before going to production
-        echo json_encode([
-            'error' => 'Internal server error',
-            'debug' => get_class($e) . ': ' . $e->getMessage(),
-            'file'  => basename($e->getFile()) . ':' . $e->getLine(),
-        ]);
+        header('Content-Type: application/json; charset=utf-8');
     }
+    echo json_encode(['error' => 'Internal server error']);
     exit;
 });
 
@@ -27,6 +23,8 @@ set_exception_handler(function (Throwable $e): void {
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours in ms
 
 const ALLOWED_LANGUAGES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja', 'ko', 'ar'];
+
+const VALID_ROLES = ['admin', 'editor', 'viewer'];
 
 // ---------------------------------------------------------------------------
 // Bootstrap: security headers on every response
@@ -59,6 +57,24 @@ header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
+}
+
+// ---------------------------------------------------------------------------
+// Seed initial admin user on first run
+// ---------------------------------------------------------------------------
+
+$db = get_db();
+$userStmt = $db->query('SELECT COUNT(*) FROM users');
+if ((int) $userStmt->fetchColumn() === 0) {
+    $stmt = $db->prepare(
+        'INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, ?, ?)'
+    );
+    $stmt->execute([
+        ADMIN_USERNAME,
+        password_hash(ADMIN_PASSWORD, PASSWORD_BCRYPT),
+        'admin',
+        now_ms(),
+    ]);
 }
 
 // ---------------------------------------------------------------------------
@@ -147,34 +163,64 @@ function require_api_key(): void {
 // Session helpers (DB-backed because shared hosting has no shared memory)
 // ---------------------------------------------------------------------------
 
-function is_valid_token(?string $token): bool {
-    if ($token === null || $token === '') return false;
+/**
+ * Finds a valid (non-expired) session, pruning expired sessions as a side-effect.
+ * Returns the session row as an associative array, or null if not found/expired.
+ */
+function get_session(?string $token): ?array {
+    if ($token === null || $token === '') return null;
     $db  = get_db();
     $now = now_ms();
     // Prune expired sessions
     $db->prepare('DELETE FROM sessions WHERE expires_at < ?')->execute([$now]);
-    $stmt = $db->prepare('SELECT 1 FROM sessions WHERE token = ? LIMIT 1');
+    $stmt = $db->prepare('SELECT token, username, role, expires_at FROM sessions WHERE token = ? LIMIT 1');
     $stmt->execute([$token]);
-    return (bool) $stmt->fetchColumn();
+    $row = $stmt->fetch();
+    return $row !== false ? $row : null;
 }
 
 function bearer_token(): ?string {
-    // Apache on shared hosting often strips Authorization before it reaches PHP.
-    // The .htaccess RewriteRule passes it via REDIRECT_HTTP_AUTHORIZATION as a fallback.
-    $header = $_SERVER['HTTP_AUTHORIZATION']
-           ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
-           ?? '';
-    if (str_starts_with($header, 'Bearer ')) {
-        $token = trim(substr($header, 7));
-        return $token !== '' ? $token : null;
+    // Apache on shared hosting strips Authorization before PHP sees it (cgi-fcgi
+    // SAPI). The .htaccess SetEnvIf forwards it as HTTP_AUTHORIZATION, but each
+    // internal rewrite prepends another REDIRECT_ prefix. Some hosts have a
+    // vhost-level rewrite on top of the .htaccess one — so the env var can end
+    // up as REDIRECT_REDIRECT_HTTP_AUTHORIZATION (or deeper). Walk every key
+    // that ends in HTTP_AUTHORIZATION to be agnostic to depth.
+    foreach ($_SERVER as $k => $v) {
+        if (is_string($v) && $v !== '' && str_ends_with($k, 'HTTP_AUTHORIZATION')) {
+            if (str_starts_with($v, 'Bearer ')) {
+                $token = trim(substr($v, 7));
+                if ($token !== '') return $token;
+            }
+        }
+    }
+    // Fallback: read the raw header directly (works on apache2handler / mod_php).
+    if (function_exists('apache_request_headers')) {
+        $headers = apache_request_headers();
+        $auth = $headers['Authorization'] ?? $headers['authorization'] ?? '';
+        if ($auth !== '' && str_starts_with($auth, 'Bearer ')) {
+            $token = trim(substr($auth, 7));
+            return $token !== '' ? $token : null;
+        }
     }
     return null;
 }
 
-function require_auth(): void {
-    if (!is_valid_token(bearer_token())) {
+/**
+ * Validates the Bearer token and checks the session's role against the allowed list.
+ * Responds with 401 or 403 and returns false on failure.
+ * Returns the session row on success.
+ */
+function require_role(string ...$allowedRoles): array {
+    $token   = bearer_token();
+    $session = get_session($token);
+    if ($session === null) {
         error_out(401, 'Unauthorized');
     }
+    if (!in_array($session['role'], $allowedRoles, true)) {
+        error_out(403, 'Insufficient permissions');
+    }
+    return $session;
 }
 
 // ---------------------------------------------------------------------------
@@ -265,6 +311,34 @@ function fetch_polls(?string $language): array {
 }
 
 // ---------------------------------------------------------------------------
+// User helpers
+// ---------------------------------------------------------------------------
+
+function fetch_users(): array {
+    $db   = get_db();
+    // Alias to camelCase so the JSON wire format matches the rest of the API
+    // (scheduledAt, expiresAt, multipleChoice, etc.) and the Kotlin client's
+    // UserInfo.createdAt field deserializes without a SerialName annotation.
+    $stmt = $db->query('SELECT username, role, created_at AS createdAt FROM users');
+    return $stmt->fetchAll();
+}
+
+function find_user(string $username): ?array {
+    $db   = get_db();
+    $stmt = $db->prepare('SELECT username, role, created_at, password_hash FROM users WHERE username = ? LIMIT 1');
+    $stmt->execute([$username]);
+    $row = $stmt->fetch();
+    return $row !== false ? $row : null;
+}
+
+function count_role(string $role): int {
+    $db   = get_db();
+    $stmt = $db->prepare('SELECT COUNT(*) FROM users WHERE role = ?');
+    $stmt->execute([$role]);
+    return (int) $stmt->fetchColumn();
+}
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 
@@ -273,16 +347,17 @@ $method = $_SERVER['REQUEST_METHOD'];
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $path = '/' . ltrim($path, '/');
 // If deployed in a sub-directory, strip the sub-directory prefix.
-// e.g. if installed at /ghostpoll/, set SCRIPT_BASE below or leave empty.
 $base = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/');
 if ($base !== '' && str_starts_with($path, $base)) {
     $path = substr($path, strlen($base));
 }
 if ($path === '') $path = '/';
 
-// Match /polls/{id}/responses  or  /admin/polls/{id}/results
+// Match /polls/{id}/responses  or  /admin/polls/{id}/results  or  /admin/polls/{id}
+// Note: PHP preg_match populates ALL capture groups; unmatched alternatives become ''.
+// We must check $matches[N] !== '' to know which alternative matched.
 preg_match(
-    '#^(/polls/([^/]+)/responses|/admin/polls/([^/]+)/results|/admin/polls/([^/]+))$#',
+    '#^(/polls/([^/]+)/responses|/admin/polls/([^/]+)/results|/admin/polls/([^/]+)|/admin/users/([^/]+))$#',
     $path,
     $matches
 );
@@ -296,7 +371,6 @@ if ($method === 'GET' && $path === '/health') {
 if ($method === 'POST' && $path === '/auth/login') {
     // Rate limit: max 10 attempts per IP per minute (mirrors Ktor backend).
     $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-
     $db = get_db();
 
     $windowStart = now_ms() - 60_000;
@@ -318,17 +392,20 @@ if ($method === 'POST' && $path === '/auth/login') {
         error_out(400, 'Username and password are required');
     }
 
-    $userOk = hash_equals(ADMIN_USERNAME, $username);
-    $passOk = hash_equals(ADMIN_PASSWORD, $password);
-    if (!$userOk || !$passOk) {
+    $user = find_user($username);
+    if ($user === null || !password_verify($password, $user['password_hash'])) {
         error_out(401, 'Invalid credentials');
     }
 
     $token = secure_token();
-    $db->prepare('INSERT INTO sessions (token, expires_at) VALUES (?, ?)')
-       ->execute([$token, now_ms() + TOKEN_TTL_MS]);
+    $expires = now_ms() + TOKEN_TTL_MS;
+    $db->prepare('INSERT INTO sessions (token, username, role, expires_at) VALUES (?, ?, ?, ?)')
+       ->execute([$token, $user['username'], $user['role'], $expires]);
 
-    json_out(200, ['token' => $token]);
+    json_out(200, [
+        'token' => $token,
+        'role' => $user['role'],
+    ]);
 }
 
 // ---- GET /polls ----
@@ -342,7 +419,7 @@ if ($method === 'GET' && $path === '/polls') {
 }
 
 // ---- POST /polls/{id}/responses ----
-if ($method === 'POST' && isset($matches[1]) && str_ends_with($matches[1], '/responses')) {
+if ($method === 'POST' && isset($matches[1]) && $matches[1] !== '' && str_ends_with($matches[1], '/responses')) {
     require_api_key();
     $pollId = $matches[2];
     $req    = body();
@@ -362,13 +439,13 @@ if ($method === 'POST' && isset($matches[1]) && str_ends_with($matches[1], '/res
 
 // ---- GET /admin/polls ----
 if ($method === 'GET' && $path === '/admin/polls') {
-    require_auth();
+    require_role('admin', 'editor', 'viewer');
     json_out(200, fetch_polls(null));
 }
 
 // ---- POST /admin/polls ----
 if ($method === 'POST' && $path === '/admin/polls') {
-    require_auth();
+    require_role('admin', 'editor');
     $req = body();
     $err = validate_create_poll($req);
     if ($err !== null) error_out(400, $err);
@@ -408,8 +485,8 @@ if ($method === 'POST' && $path === '/admin/polls') {
 }
 
 // ---- GET /admin/polls/{id}/results ----
-if ($method === 'GET' && isset($matches[3])) {
-    require_auth();
+if ($method === 'GET' && isset($matches[3]) && $matches[3] !== '') {
+    require_role('admin', 'editor', 'viewer');
     $pollId = $matches[3];
     $db     = get_db();
     $stmt   = $db->prepare('SELECT answer, language FROM responses WHERE poll_id = ?');
@@ -437,8 +514,8 @@ if ($method === 'GET' && isset($matches[3])) {
 }
 
 // ---- DELETE /admin/polls/{id} ----
-if ($method === 'DELETE' && isset($matches[4])) {
-    require_auth();
+if ($method === 'DELETE' && isset($matches[4]) && $matches[4] !== '') {
+    require_role('admin', 'editor');
     $pollId = $matches[4];
     $db     = get_db();
     $db->prepare('DELETE FROM polls WHERE id = ?')->execute([$pollId]);
@@ -447,19 +524,84 @@ if ($method === 'DELETE' && isset($matches[4])) {
 
 // ---- GET /admin/api-key ----
 if ($method === 'GET' && $path === '/admin/api-key') {
-    require_auth();
+    require_role('admin');
     json_out(200, ['key' => get_or_create_api_key()]);
 }
 
 // ---- POST /admin/api-key/rotate ----
 if ($method === 'POST' && $path === '/admin/api-key/rotate') {
-    require_auth();
+    require_role('admin');
     $db     = get_db();
     $newKey = 'gp_' . bin2hex(random_bytes(32));
     $db->exec('DELETE FROM api_keys');
     $db->prepare('INSERT INTO api_keys (key_value, created_at) VALUES (?, ?)')
        ->execute([$newKey, now_ms()]);
     json_out(200, ['key' => $newKey]);
+}
+
+// ---- GET /admin/users ----
+if ($method === 'GET' && $path === '/admin/users') {
+    require_role('admin');
+    json_out(200, fetch_users());
+}
+
+// ---- POST /admin/users ----
+if ($method === 'POST' && $path === '/admin/users') {
+    require_role('admin');
+    $req      = body();
+    $username = trim($req['username'] ?? '');
+    $password = trim($req['password'] ?? '');
+    $role     = trim($req['role'] ?? '');
+
+    if ($username === '' || mb_strlen($username) > 64) {
+        error_out(400, 'Username must be 1-64 characters');
+    }
+    if ($password === '' || mb_strlen($password) < 4) {
+        error_out(400, 'Password must be at least 4 characters');
+    }
+    if (!in_array($role, VALID_ROLES, true)) {
+        error_out(400, 'Role must be one of: admin, editor, viewer');
+    }
+    if (find_user($username) !== null) {
+        error_out(409, 'User already exists');
+    }
+
+    $db = get_db();
+    $db->prepare(
+        'INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, ?, ?)'
+    )->execute([
+        $username,
+        password_hash($password, PASSWORD_BCRYPT),
+        $role,
+        now_ms(),
+    ]);
+
+    json_out(200, ['username' => $username, 'role' => $role, 'createdAt' => now_ms()]);
+}
+
+// ---- DELETE /admin/users/{username} ----
+if ($method === 'DELETE' && isset($matches[5]) && $matches[5] !== '') {
+    $session = require_role('admin');
+    $targetUser = $matches[5];
+
+    // Cannot delete self
+    if ($targetUser === $session['username']) {
+        error_out(400, 'Cannot delete your own account');
+    }
+
+    $target = find_user($targetUser);
+    if ($target === null) {
+        error_out(404, 'User not found');
+    }
+
+    // Cannot delete the last admin
+    if ($target['role'] === 'admin' && count_role('admin') <= 1) {
+        error_out(400, 'Cannot delete the last admin user');
+    }
+
+    $db = get_db();
+    $db->prepare('DELETE FROM users WHERE username = ?')->execute([$targetUser]);
+    json_out(200, ['status' => 'ok']);
 }
 
 // ---- 404 ----

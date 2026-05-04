@@ -159,4 +159,18 @@ object PollRepo {
 
         PollResults(pollId, results, byLanguage, resultsByLanguage)
     }
+
+    /**
+     * Deletes a poll and all its associated translations and responses (via FK CASCADE).
+     *
+     * @param pollId UUID of the poll to delete.
+     * @return `true` if a poll was deleted, `false` if no poll with that ID exists.
+     */
+    fun deletePoll(pollId: String): Boolean = transaction {
+        val exists = Polls.selectAll().where { Polls.id eq pollId }.count() > 0L
+        if (exists) {
+            exec("DELETE FROM polls WHERE id = '$pollId'")
+        }
+        exists
+    }
 }

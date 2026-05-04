@@ -37,4 +37,6 @@ dependencies {
     implementation(libs.sqlite.jdbc) // SQLite
     // or use postgres driver for production
     implementation(libs.postgresql)
+
+    implementation("org.mindrot:jbcrypt:0.4")
 }

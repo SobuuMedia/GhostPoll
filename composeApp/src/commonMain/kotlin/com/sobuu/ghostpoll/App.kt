@@ -18,6 +18,8 @@ import com.sobuu.ghostpoll.features.login.LoginScreen
 import com.sobuu.ghostpoll.features.login.LoginViewModel
 import com.sobuu.ghostpoll.features.settings.SettingsScreen
 import com.sobuu.ghostpoll.features.settings.SettingsViewModel
+import com.sobuu.ghostpoll.features.users.UsersScreen
+import com.sobuu.ghostpoll.features.users.UsersViewModel
 import com.sobuu.ghostpoll.theme.GhostPollTheme
 
 @Composable
@@ -60,7 +62,9 @@ fun App(
                         navController.navigate(Screen.Login.route) { popUpTo(0) }
                     },
                     onSettings = { navController.navigate(Screen.Settings.route) },
-                    onViewArchive = { navController.navigate(Screen.Archive.route) }
+                    onViewArchive = { navController.navigate(Screen.Archive.route) },
+                    onUsers = { navController.navigate(Screen.Users.route) },
+                    currentUser = loginViewModel.state
                 )
             }
             composable(Screen.CreatePoll.route) {
@@ -81,6 +85,14 @@ fun App(
                 val archiveViewModel = remember { ArchiveViewModel() }
                 ArchiveScreen(
                     viewModel = archiveViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Screen.Users.route) {
+                val usersViewModel = remember { UsersViewModel() }
+                UsersScreen(
+                    viewModel = usersViewModel,
+                    currentUser = loginViewModel.state,
                     onBack = { navController.popBackStack() }
                 )
             }

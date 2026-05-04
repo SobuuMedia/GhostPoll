@@ -16,6 +16,8 @@ define('DB_CHARSET', 'utf8mb4');
 // Admin credentials for the dashboard login
 define('ADMIN_USERNAME', 'admin');
 define('ADMIN_PASSWORD', 'change-this-to-a-strong-password');
+// On first run the admin user is seeded from the values above.
+// After that, user accounts are managed through the admin UI.
 
 // CORS: set to your dashboard URL in production, or null to allow any origin (dev only).
 // Example: define('ALLOWED_ORIGIN', 'https://your-dashboard.netlify.app');
