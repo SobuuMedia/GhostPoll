@@ -8,7 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.sobuu.ghostpoll.PollClient
 import com.sobuu.ghostpoll.ThemeConfig
 import com.sobuu.ghostpoll.loadBooleanPreference
+import com.sobuu.ghostpoll.loadStringPreference
 import com.sobuu.ghostpoll.saveBooleanPreference
+import com.sobuu.ghostpoll.saveStringPreference
 import kotlinx.coroutines.launch
 
 sealed class ApiKeyError {
@@ -17,9 +19,10 @@ sealed class ApiKeyError {
 }
 
 private const val KEY_DARK_MODE = "dark_mode"
+private const val KEY_LOCALE = "locale"
 
 class SettingsViewModel : ViewModel() {
-    var locale by mutableStateOf("en")
+    var locale by mutableStateOf(loadStringPreference(KEY_LOCALE, "en"))
         private set
 
     val isSimulationEnabled get() = com.sobuu.ghostpoll.SimulationConfig.isEnabled
@@ -38,6 +41,7 @@ class SettingsViewModel : ViewModel() {
 
     fun changeLocale(code: String) {
         locale = code
+        saveStringPreference(KEY_LOCALE, code)
     }
 
     fun setDarkMode(enabled: Boolean) {
@@ -46,6 +50,11 @@ class SettingsViewModel : ViewModel() {
     }
 
     fun setSimulationEnabled(enabled: Boolean) {
+        if (enabled && !com.sobuu.ghostpoll.PollClient.BASE_URL.contains("localhost")) {
+            // Simulation mode is only allowed against localhost servers to prevent
+            // accidental admin bypass in production.
+            return
+        }
         com.sobuu.ghostpoll.SimulationConfig.isEnabled = enabled
     }
 

@@ -1,16 +1,14 @@
 package com.sobuu.ghostpoll.features.createpoll
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,14 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -48,17 +45,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
-import com.sobuu.ghostpoll.theme.LightBlue
+import com.sobuu.ghostpoll.ui.AppCard
+import com.sobuu.ghostpoll.ui.AppHeader
+import com.sobuu.ghostpoll.ui.IconAdd
+import com.sobuu.ghostpoll.ui.IconEye
+import com.sobuu.ghostpoll.ui.IconGlobe
 import ghostpoll.composeapp.generated.resources.Res
-import ghostpoll.composeapp.generated.resources.add_languages
+import ghostpoll.composeapp.generated.resources.add_language
+import ghostpoll.composeapp.generated.resources.add_option
+import ghostpoll.composeapp.generated.resources.answer_options_label
 import ghostpoll.composeapp.generated.resources.answer_style
-import ghostpoll.composeapp.generated.resources.app_name
-import ghostpoll.composeapp.generated.resources.back
+import ghostpoll.composeapp.generated.resources.base_label
+import ghostpoll.composeapp.generated.resources.base_language_hint
 import ghostpoll.composeapp.generated.resources.cancel
+import ghostpoll.composeapp.generated.resources.create_poll_subtitle
+import ghostpoll.composeapp.generated.resources.create_poll_title
 import ghostpoll.composeapp.generated.resources.duration_1d
 import ghostpoll.composeapp.generated.resources.duration_1h
 import ghostpoll.composeapp.generated.resources.duration_1w
@@ -88,45 +91,24 @@ import ghostpoll.composeapp.generated.resources.lang_ja
 import ghostpoll.composeapp.generated.resources.lang_ko
 import ghostpoll.composeapp.generated.resources.lang_pt
 import ghostpoll.composeapp.generated.resources.lang_zh
-import ghostpoll.composeapp.generated.resources.month_1
-import ghostpoll.composeapp.generated.resources.month_10
-import ghostpoll.composeapp.generated.resources.month_11
-import ghostpoll.composeapp.generated.resources.month_12
-import ghostpoll.composeapp.generated.resources.month_2
-import ghostpoll.composeapp.generated.resources.month_3
-import ghostpoll.composeapp.generated.resources.month_4
-import ghostpoll.composeapp.generated.resources.month_5
-import ghostpoll.composeapp.generated.resources.month_6
-import ghostpoll.composeapp.generated.resources.month_7
-import ghostpoll.composeapp.generated.resources.month_8
-import ghostpoll.composeapp.generated.resources.month_9
+import ghostpoll.composeapp.generated.resources.languages_section
 import ghostpoll.composeapp.generated.resources.multiple_choice
 import ghostpoll.composeapp.generated.resources.multiple_choice_hint
-import ghostpoll.composeapp.generated.resources.next
 import ghostpoll.composeapp.generated.resources.option_placeholder
-import ghostpoll.composeapp.generated.resources.picker_activation_date
-import ghostpoll.composeapp.generated.resources.picker_activation_date_time
-import ghostpoll.composeapp.generated.resources.picker_day
-import ghostpoll.composeapp.generated.resources.picker_hour
-import ghostpoll.composeapp.generated.resources.picker_minute
-import ghostpoll.composeapp.generated.resources.picker_month
-import ghostpoll.composeapp.generated.resources.picker_year
 import ghostpoll.composeapp.generated.resources.poll_duration
 import ghostpoll.composeapp.generated.resources.poll_duration_hint
-import ghostpoll.composeapp.generated.resources.poll_language_hint
+import ghostpoll.composeapp.generated.resources.preview
+import ghostpoll.composeapp.generated.resources.publish_now
+import ghostpoll.composeapp.generated.resources.publish_section
+import ghostpoll.composeapp.generated.resources.question_label
 import ghostpoll.composeapp.generated.resources.release
-import ghostpoll.composeapp.generated.resources.schedule
+import ghostpoll.composeapp.generated.resources.save_draft
 import ghostpoll.composeapp.generated.resources.single_choice
 import ghostpoll.composeapp.generated.resources.single_choice_hint
 import ghostpoll.composeapp.generated.resources.title_placeholder
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 
 private fun languageFlag(lang: String): DrawableResource = when (lang) {
     "es" -> Res.drawable.flag_es
@@ -167,241 +149,12 @@ private fun durationLabel(hours: Int): String = when (hours) {
     else -> "$hours h"
 }
 
-/** Minimum width at which the sidebar is shown as a fixed right panel. */
-private val SIDEBAR_BREAKPOINT = 700.dp
-
-// ---------------------------------------------------------------------------
-// Date/time helpers
-// ---------------------------------------------------------------------------
-
-private fun daysInMonth(year: Int, month: Int): Int = when (month) {
-    1, 3, 5, 7, 8, 10, 12 -> 31
-    4, 6, 9, 11 -> 30
-    2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
-    else -> 30
-}
-
-@Composable
-private fun monthName(m: Int): String = when (m) {
-    1 -> stringResource(Res.string.month_1)
-    2 -> stringResource(Res.string.month_2)
-    3 -> stringResource(Res.string.month_3)
-    4 -> stringResource(Res.string.month_4)
-    5 -> stringResource(Res.string.month_5)
-    6 -> stringResource(Res.string.month_6)
-    7 -> stringResource(Res.string.month_7)
-    8 -> stringResource(Res.string.month_8)
-    9 -> stringResource(Res.string.month_9)
-    10 -> stringResource(Res.string.month_10)
-    11 -> stringResource(Res.string.month_11)
-    else -> stringResource(Res.string.month_12)
-}
-
-/**
- * A label + ‹ value › stepper row used inside the date/time picker card.
- */
-@Composable
-private fun PickerStepper(
-    label: String,
-    value: String,
-    onPrev: () -> Unit,
-    onNext: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-            modifier = Modifier.width(72.dp)
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onPrev, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
-                Text("‹", style = MaterialTheme.typography.titleLarge)
-            }
-            Text(
-                value,
-                modifier = Modifier.widthIn(min = 96.dp),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyLarge
-            )
-            TextButton(onClick = onNext, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
-                Text("›", style = MaterialTheme.typography.titleLarge)
-            }
-        }
-    }
-}
-
-/**
- * Two-step date → time picker.
- *
- * Rendered as a plain Box overlay inside the composable tree — no Dialog or
- * Popup window layers, which are unreliable on CMP browser (WasmJS) targets.
- *
- * Step 0 — pick a date (month / day / year).
- * Step 1 — pick a time (hour / minute).
- * On "Schedule", [onConfirm] receives the combined Unix epoch milliseconds.
- */
-@Composable
-private fun ScheduleDateTimeOverlay(
-    onDismiss: () -> Unit,
-    onConfirm: (scheduledAtMs: Long) -> Unit
-) {
-    val tz = TimeZone.currentSystemDefault()
-    val now = remember { Clock.System.now().toLocalDateTime(tz) }
-
-    var step by remember { mutableStateOf(0) }
-    var year by remember { mutableStateOf(now.year) }
-    var month by remember { mutableStateOf(now.monthNumber) }
-    var day by remember { mutableStateOf(now.dayOfMonth) }
-    var hour by remember { mutableStateOf(now.hour) }
-    var minute by remember { mutableStateOf((now.minute / 5) * 5) }
-
-    // Clamp day when month or year changes
-    LaunchedEffect(year, month) {
-        val max = daysInMonth(year, month)
-        if (day > max) day = max
-    }
-
-    // Full-screen scrim — clicking it closes the picker
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.Center
-    ) {
-        // Wrapper Box consumes clicks so they don't reach the scrim
-        Box(modifier = Modifier.clickable {}) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .width(340.dp)
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    if (step == 0) {
-                        // ── Step 0: Date ─────────────────────────────────
-                        Text(
-                            stringResource(Res.string.picker_activation_date),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                        )
-                        Text(
-                            "${monthName(month)} ${day.toString().padStart(2, '0')}, $year",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        HorizontalDivider()
-
-                        PickerStepper(
-                            label = stringResource(Res.string.picker_month),
-                            value = monthName(month),
-                            onPrev = { month = if (month > 1) month - 1 else 12 },
-                            onNext = { month = if (month < 12) month + 1 else 1 }
-                        )
-                        PickerStepper(
-                            label = stringResource(Res.string.picker_day),
-                            value = day.toString().padStart(2, '0'),
-                            onPrev = { day = if (day > 1) day - 1 else daysInMonth(year, month) },
-                            onNext = { day = if (day < daysInMonth(year, month)) day + 1 else 1 }
-                        )
-                        PickerStepper(
-                            label = stringResource(Res.string.picker_year),
-                            value = year.toString(),
-                            onPrev = { if (year > now.year) year-- },
-                            onNext = { if (year < now.year + 5) year++ }
-                        )
-
-                        HorizontalDivider()
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            TextButton(
-                                onClick = onDismiss,
-                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                            ) { Text(stringResource(Res.string.cancel)) }
-                            Spacer(Modifier.width(4.dp))
-                            TextButton(
-                                onClick = { step = 1 },
-                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                            ) { Text(stringResource(Res.string.next)) }
-                        }
-                    } else {
-                        // ── Step 1: Time ─────────────────────────────────
-                        Text(
-                            stringResource(Res.string.picker_activation_date_time),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                        )
-                        Text(
-                            "${monthName(month)} ${day.toString().padStart(2, '0')}, $year" +
-                                    "  ·  ${hour.toString().padStart(2, '0')}:${
-                                        minute.toString().padStart(2, '0')
-                                    }",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        HorizontalDivider()
-
-                        PickerStepper(
-                            label = stringResource(Res.string.picker_hour),
-                            value = hour.toString().padStart(2, '0'),
-                            onPrev = { hour = (hour + 23) % 24 },
-                            onNext = { hour = (hour + 1) % 24 }
-                        )
-                        val minuteSteps = 60 / 5
-                        PickerStepper(
-                            label = stringResource(Res.string.picker_minute),
-                            value = minute.toString().padStart(2, '0'),
-                            onPrev = {
-                                minute = ((minute / 5 + minuteSteps - 1) % minuteSteps) * 5
-                            },
-                            onNext = { minute = ((minute / 5 + 1) % minuteSteps) * 5 }
-                        )
-
-                        HorizontalDivider()
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            TextButton(
-                                onClick = { step = 0 },
-                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                            ) { Text(stringResource(Res.string.back)) }
-                            Spacer(Modifier.width(4.dp))
-                            TextButton(
-                                onClick = {
-                                    val ldt = LocalDateTime(year, month, day, hour, minute)
-                                    onConfirm(ldt.toInstant(tz).toEpochMilliseconds())
-                                },
-                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                            ) { Text(stringResource(Res.string.schedule)) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Create-poll screen.
- *
- * Layout adapts to available width:
- * - **≥ 700 dp** — horizontally-scrollable language columns with a fixed right sidebar.
- * - **< 700 dp**  — same content area, sidebar controls moved to a bottom action bar.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreatePollScreen(
     viewModel: CreatePollViewModel,
+    isWide: Boolean,
+    onMenuClick: () -> Unit,
     onBack: () -> Unit,
     onPollCreated: () -> Unit
 ) {
@@ -409,469 +162,459 @@ fun CreatePollScreen(
         if (viewModel.state.success) onPollCreated()
     }
 
-    var showSchedulePicker by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableStateOf(0) }
 
-    val fieldShape = RoundedCornerShape(50)
+    val fieldShape = RoundedCornerShape(10.dp)
     val fieldColors = TextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
-        unfocusedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
-        focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-        unfocusedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-        disabledContainerColor = Color.Gray
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        disabledContainerColor = Color.Gray,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent,
+        errorIndicatorColor = Color.Transparent
     )
 
-    // Outer Box so the overlay can sit in front of the entire layout
-    Box(modifier = Modifier.fillMaxSize()) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isWide = maxWidth >= SIDEBAR_BREAKPOINT
-
-            if (isWide) {
-                WideLayout(
-                    viewModel = viewModel,
-                    onBack = onBack,
-                    fieldShape = fieldShape,
-                    fieldColors = fieldColors,
-                    onScheduleClick = { showSchedulePicker = true }
-                )
-            } else {
-                NarrowLayout(
-                    viewModel = viewModel,
-                    onBack = onBack,
-                    fieldShape = fieldShape,
-                    fieldColors = fieldColors,
-                    onScheduleClick = { showSchedulePicker = true }
-                )
-            }
-        }
-
-        if (showSchedulePicker) {
-            ScheduleDateTimeOverlay(
-                onDismiss = { showSchedulePicker = false },
-                onConfirm = { scheduledAtMs ->
-                    showSchedulePicker = false
-                    viewModel.schedule(scheduledAtMs)
-                }
-            )
-        }
+    val errorText = when (val err = viewModel.state.error) {
+        is CreatePollError.FillTranslation -> stringResource(Res.string.error_fill_translation)
+        is CreatePollError.FailedCreate -> err.message.ifBlank { stringResource(Res.string.error_failed_create) }
+        null -> null
     }
-}
 
-// ---------------------------------------------------------------------------
-// Layout variants
-// ---------------------------------------------------------------------------
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun WideLayout(
-    viewModel: CreatePollViewModel,
-    onBack: () -> Unit,
-    fieldShape: RoundedCornerShape,
-    fieldColors: androidx.compose.material3.TextFieldColors,
-    onScheduleClick: () -> Unit
-) {
-    Row(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.background)
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader(
+            title = stringResource(Res.string.create_poll_title),
+            subtitle = stringResource(Res.string.create_poll_subtitle),
+            onMenuClick = onMenuClick.takeIf { !isWide }
         ) {
-            TopBar(onBack = onBack)
-            LanguageColumnsArea(viewModel, fieldShape, fieldColors, modifier = Modifier.weight(1f))
-            BottomBar(viewModel)
-        }
-        Sidebar(viewModel = viewModel, onBack = onBack, onScheduleClick = onScheduleClick)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NarrowLayout(
-    viewModel: CreatePollViewModel,
-    onBack: () -> Unit,
-    fieldShape: RoundedCornerShape,
-    fieldColors: androidx.compose.material3.TextFieldColors,
-    onScheduleClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        TopBar(onBack = onBack)
-
-        Button(
-            onClick = viewModel::addLanguage,
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .pointerHoverIcon(PointerIcon.Hand),
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-        ) {
-            Text(
-                text = stringResource(Res.string.add_languages),
-                color = MaterialTheme.colorScheme.onPrimary,
-                style = MaterialTheme.typography.labelSmall
-            )
-        }
-
-        LanguageColumnsArea(viewModel, fieldShape, fieldColors, modifier = Modifier.weight(1f))
-        BottomBar(viewModel)
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(LightBlue)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val errorText = when (val err = viewModel.state.error) {
-                is CreatePollError.FillTranslation -> stringResource(Res.string.error_fill_translation)
-                is CreatePollError.FailedCreate -> err.message.ifBlank { stringResource(Res.string.error_failed_create) }
-                null -> null
-            }
-            if (errorText != null) {
+            TextButton(onClick = onBack) {
                 Text(
-                    text = errorText,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SidebarButton(
-                    text = stringResource(Res.string.schedule),
-                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                    enabled = !viewModel.state.isLoading,
-                    modifier = Modifier.weight(1f),
-                    onClick = onScheduleClick
-                )
-                SidebarButton(
-                    text = if (viewModel.state.isLoading) "..." else stringResource(Res.string.release),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    enabled = !viewModel.state.isLoading,
-                    modifier = Modifier.weight(1f),
-                    onClick = viewModel::release
-                )
-                SidebarButton(
-                    text = stringResource(Res.string.cancel),
-                    containerColor = MaterialTheme.colorScheme.error,
-                    enabled = true,
-                    modifier = Modifier.weight(1f),
-                    onClick = onBack
-                )
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Shared sub-components
-// ---------------------------------------------------------------------------
-
-@Composable
-private fun TopBar(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TextButton(
-            onClick = onBack,
-            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-        ) {
-            Text(
-                stringResource(Res.string.app_name),
-                color = MaterialTheme.colorScheme.onPrimary,
-                style = MaterialTheme.typography.titleSmall
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LanguageColumnsArea(
-    viewModel: CreatePollViewModel,
-    fieldShape: RoundedCornerShape,
-    fieldColors: androidx.compose.material3.TextFieldColors,
-    modifier: Modifier = Modifier
-) {
-    val hScroll = rememberScrollState()
-    Row(
-        modifier = modifier
-            .horizontalScroll(hScroll)
-            .padding(horizontal = 32.dp, vertical = 32.dp),
-        horizontalArrangement = Arrangement.spacedBy(32.dp)
-    ) {
-        viewModel.state.forms.forEachIndexed { index, form ->
-            LanguageColumn(
-                form = form,
-                index = index,
-                viewModel = viewModel,
-                fieldShape = fieldShape,
-                fieldColors = fieldColors
-            )
-        }
-    }
-}
-
-@Composable
-private fun BottomBar(viewModel: CreatePollViewModel) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(64.dp)
-    ) {
-        DurationPicker(viewModel)
-        PollTypePicker(viewModel)
-    }
-}
-
-@Composable
-private fun Sidebar(
-    viewModel: CreatePollViewModel,
-    onBack: () -> Unit,
-    onScheduleClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .width(140.dp)
-            .fillMaxHeight()
-            .background(LightBlue)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Button(
-            onClick = viewModel::addLanguage,
-            modifier = Modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand),
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-        ) {
-            Text(
-                text = stringResource(Res.string.add_languages),
-                color = MaterialTheme.colorScheme.onPrimary,
-                style = MaterialTheme.typography.labelSmall,
-                textAlign = TextAlign.Center
-            )
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val errorText = when (val err = viewModel.state.error) {
-                is CreatePollError.FillTranslation -> stringResource(Res.string.error_fill_translation)
-                is CreatePollError.FailedCreate -> err.message.ifBlank { stringResource(Res.string.error_failed_create) }
-                null -> null
-            }
-            if (errorText != null) {
-                Text(
-                    text = errorText,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-            }
-            SidebarButton(
-                text = stringResource(Res.string.schedule),
-                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                enabled = !viewModel.state.isLoading,
-                onClick = onScheduleClick
-            )
-            SidebarButton(
-                text = if (viewModel.state.isLoading) "..." else stringResource(Res.string.release),
-                containerColor = MaterialTheme.colorScheme.primary,
-                enabled = !viewModel.state.isLoading,
-                onClick = viewModel::release
-            )
-            SidebarButton(
-                text = stringResource(Res.string.cancel),
-                containerColor = MaterialTheme.colorScheme.error,
-                enabled = true,
-                onClick = onBack
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LanguageColumn(
-    form: LanguageForm,
-    index: Int,
-    viewModel: CreatePollViewModel,
-    fieldShape: RoundedCornerShape,
-    fieldColors: androidx.compose.material3.TextFieldColors
-) {
-    Column(
-        modifier = Modifier.width(360.dp).verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        TextField(
-            value = form.question,
-            onValueChange = { viewModel.onQuestionChanged(index, it) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = fieldShape,
-            colors = fieldColors,
-            singleLine = true,
-            placeholder = { Text(stringResource(Res.string.title_placeholder)) }
-        )
-
-        form.options.forEachIndexed { optIndex, option ->
-            TextField(
-                value = option,
-                onValueChange = { viewModel.onOptionChanged(index, optIndex, it) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = fieldShape,
-                colors = fieldColors,
-                singleLine = true,
-                placeholder = { Text(stringResource(Res.string.option_placeholder, optIndex + 1)) }
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .pointerHoverIcon(PointerIcon.Hand),
-            contentAlignment = Alignment.Center
-        ) {
-            TextButton(
-                onClick = { viewModel.addOption(index) },
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Text("+", color = Color.White, style = MaterialTheme.typography.titleSmall)
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        val currentLangName = languageName(form.language)
-
-        // Language selector with flag
-        var expanded by remember { mutableStateOf(false) }
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it },
-            modifier = Modifier
-                .widthIn(min = 180.dp)
-                .pointerHoverIcon(PointerIcon.Hand)
-        ) {
-            Row(
-                modifier = Modifier
-                    .menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.Transparent)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                androidx.compose.foundation.Image(
-                    painter = painterResource(languageFlag(form.language)),
-                    contentDescription = currentLangName,
-                    modifier = Modifier
-                        .size(width = 28.dp, height = 20.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                )
-                Text(
-                    text = currentLangName,
-                    style = MaterialTheme.typography.bodyMedium,
+                    stringResource(Res.string.cancel),
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
             }
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                viewModel.supportedLanguages.forEach { lang ->
-                    val name = languageName(lang)
-                    DropdownMenuItem(
-                        text = {
+            OutlinedButton(
+                onClick = { },
+                shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                )
+            ) {
+                Text(
+                    stringResource(Res.string.save_draft),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            Button(
+                onClick = viewModel::release,
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                enabled = !viewModel.state.isLoading
+            ) {
+                Icon(IconGlobe, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(if (viewModel.state.isLoading) "..." else stringResource(Res.string.release))
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(bottom = 16.dp)
+                ) {
+                    viewModel.state.forms.forEachIndexed { index, form ->
+                        val isActive = index == activeTab
+                        LanguageTab(
+                            code = form.language,
+                            isBase = index == 0,
+                            isActive = isActive,
+                            onClick = { activeTab = index }
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable { viewModel.addLanguage() }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                IconAdd,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                stringResource(Res.string.add_language),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+
+                AppCard {
+                    val activeForm = viewModel.state.forms.getOrNull(activeTab)
+                    if (activeForm != null) {
+                        if (activeTab == 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.base_language_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+
+                        Text(
+                            text = stringResource(Res.string.question_label),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        TextField(
+                            value = activeForm.question,
+                            onValueChange = { viewModel.onQuestionChanged(activeTab, it) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = fieldShape,
+                            colors = fieldColors,
+                            singleLine = true,
+                            placeholder = { Text(stringResource(Res.string.title_placeholder)) }
+                        )
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        Text(
+                            text = stringResource(Res.string.answer_options_label),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        activeForm.options.forEachIndexed { optIndex, option ->
                             Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(bottom = 10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "${optIndex + 1}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextField(
+                                    value = option,
+                                    onValueChange = {
+                                        viewModel.onOptionChanged(
+                                            activeTab,
+                                            optIndex,
+                                            it
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = fieldShape,
+                                    colors = fieldColors,
+                                    singleLine = true,
+                                    placeholder = {
+                                        Text(
+                                            stringResource(
+                                                Res.string.option_placeholder,
+                                                optIndex + 1
+                                            )
+                                        )
+                                    }
+                                )
+                            }
+                        }
+
+                        TextButton(
+                            onClick = { viewModel.addOption(activeTab) },
+                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                        ) {
+                            Icon(
+                                IconAdd,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                stringResource(Res.string.add_option),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        var expanded by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(
+                            expanded = expanded,
+                            onExpandedChange = { expanded = it },
+                            modifier = Modifier.widthIn(min = 200.dp)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color.Transparent)
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                androidx.compose.foundation.Image(
-                                    painter = painterResource(languageFlag(lang)),
-                                    contentDescription = name,
-                                    modifier = Modifier
-                                        .size(width = 24.dp, height = 16.dp)
+                                Image(
+                                    painter = painterResource(languageFlag(activeForm.language)),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(width = 24.dp, height = 16.dp)
                                         .clip(RoundedCornerShape(2.dp))
                                 )
-                                Text(name)
+                                Text(
+                                    text = languageName(activeForm.language),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                             }
-                        },
-                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                        onClick = {
-                            viewModel.onLanguageChanged(index, lang)
-                            expanded = false
+                            ExposedDropdownMenu(
+                                expanded = expanded,
+                                onDismissRequest = { expanded = false }) {
+                                viewModel.supportedLanguages.forEach { lang ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Image(
+                                                    painter = painterResource(languageFlag(lang)),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(
+                                                        width = 20.dp,
+                                                        height = 14.dp
+                                                    ).clip(RoundedCornerShape(2.dp))
+                                                )
+                                                Text(languageName(lang))
+                                            }
+                                        },
+                                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                                        onClick = {
+                                            viewModel.onLanguageChanged(activeTab, lang)
+                                            expanded = false
+                                        }
+                                    )
+                                }
+                            }
                         }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    AppCard(modifier = Modifier.weight(1f)) {
+                        Column {
+                            Text(
+                                text = stringResource(Res.string.poll_duration).uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = durationLabel(viewModel.state.duration),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(Res.string.poll_duration_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    AppCard(modifier = Modifier.weight(1f)) {
+                        Column {
+                            Text(
+                                text = stringResource(Res.string.answer_style).uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            val typeLabel =
+                                if (viewModel.state.pollType == "single") stringResource(Res.string.single_choice)
+                                else stringResource(Res.string.multiple_choice)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(text = typeLabel, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (viewModel.state.pollType == "single") stringResource(Res.string.single_choice_hint)
+                                else stringResource(Res.string.multiple_choice_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                if (errorText != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = errorText,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
-        }
 
-        Text(
-            text = stringResource(Res.string.poll_language_hint, currentLangName),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f),
-            textAlign = TextAlign.Center
-        )
-    }
-}
+            if (isWide) {
+                Spacer(modifier = Modifier.width(24.dp))
+                Column(modifier = Modifier.width(240.dp)) {
+                    AppCard {
+                        Text(
+                            text = stringResource(Res.string.publish_section),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = viewModel::release,
+                                modifier = Modifier.fillMaxWidth()
+                                    .pointerHoverIcon(PointerIcon.Hand),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                enabled = !viewModel.state.isLoading
+                            ) {
+                                Icon(
+                                    IconGlobe,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(Res.string.publish_now))
+                            }
+                            OutlinedButton(
+                                onClick = { },
+                                modifier = Modifier.fillMaxWidth()
+                                    .pointerHoverIcon(PointerIcon.Hand),
+                                shape = RoundedCornerShape(8.dp),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                )
+                            ) {
+                                Icon(
+                                    IconEye,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    stringResource(Res.string.preview),
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                            Button(
+                                onClick = onBack,
+                                modifier = Modifier.fillMaxWidth()
+                                    .pointerHoverIcon(PointerIcon.Hand),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Text(stringResource(Res.string.cancel))
+                            }
+                        }
+                    }
 
-@Composable
-private fun DurationPicker(viewModel: CreatePollViewModel) {
-    var expanded by remember { mutableStateOf(false) }
-    val label = durationLabel(viewModel.state.duration)
+                    Spacer(modifier = Modifier.height(16.dp))
 
-    Column {
-        Text(
-            stringResource(Res.string.poll_duration),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-        )
-        Box {
-            TextButton(
-                onClick = { expanded = !expanded },
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-            ) {
-                Text(
-                    label,
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            if (expanded) {
-                Popup(
-                    alignment = Alignment.TopStart,
-                    onDismissRequest = { expanded = false },
-                    properties = PopupProperties(focusable = true)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                RoundedCornerShape(8.dp)
-                            )
-                            .background(Color.White)
-                            .padding(vertical = 4.dp)
-                    ) {
-                        viewModel.durationOptions.forEach { hours ->
+                    AppCard {
+                        Text(
+                            text = stringResource(Res.string.languages_section),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            viewModel.state.forms.forEach { form ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Image(
+                                        painter = painterResource(languageFlag(form.language)),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(width = 20.dp, height = 14.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                    )
+                                    Text(
+                                        languageName(form.language),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
                             TextButton(
-                                onClick = {
-                                    viewModel.onDurationChanged(hours)
-                                    expanded = false
-                                },
+                                onClick = viewModel::addLanguage,
                                 modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
                             ) {
+                                Icon(
+                                    IconAdd,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    durationLabel(hours),
+                                    stringResource(Res.string.add_language),
+                                    color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -880,101 +623,57 @@ private fun DurationPicker(viewModel: CreatePollViewModel) {
                 }
             }
         }
-        Text(
-            stringResource(Res.string.poll_duration_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-        )
     }
 }
 
 @Composable
-private fun PollTypePicker(viewModel: CreatePollViewModel) {
-    var expanded by remember { mutableStateOf(false) }
-    val multipleChoiceStr = stringResource(Res.string.multiple_choice)
-    val singleChoiceStr = stringResource(Res.string.single_choice)
-    val options = listOf("multiple" to multipleChoiceStr, "single" to singleChoiceStr)
-    val label = options.find { it.first == viewModel.state.pollType }?.second ?: multipleChoiceStr
-
-    Column {
-        Text(
-            stringResource(Res.string.answer_style),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+private fun LanguageTab(
+    code: String,
+    isBase: Boolean,
+    isActive: Boolean,
+    onClick: () -> Unit
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (isActive) primary.copy(alpha = 0.1f) else Color.Transparent)
+            .border(
+                width = if (isActive) 2.dp else 1.dp,
+                color = if (isActive) primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = 0.25f
+                ),
+                shape = RoundedCornerShape(50)
+            )
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Image(
+            painter = painterResource(languageFlag(code)),
+            contentDescription = null,
+            modifier = Modifier.size(width = 18.dp, height = 12.dp).clip(RoundedCornerShape(2.dp))
         )
-        Box {
-            TextButton(
-                onClick = { expanded = !expanded },
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+        Text(
+            text = languageName(code),
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal),
+            color = if (isActive) primary else MaterialTheme.colorScheme.onBackground
+        )
+        if (isBase) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(primary.copy(alpha = 0.15f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
-                    label,
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyMedium
+                    text = stringResource(Res.string.base_label),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = primary
                 )
             }
-            if (expanded) {
-                Popup(
-                    alignment = Alignment.TopStart,
-                    onDismissRequest = { expanded = false },
-                    properties = PopupProperties(focusable = true)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                RoundedCornerShape(8.dp)
-                            )
-                            .background(Color.White)
-                            .padding(vertical = 4.dp)
-                    ) {
-                        options.forEach { (value, optLabel) ->
-                            TextButton(
-                                onClick = {
-                                    viewModel.onPollTypeChanged(value)
-                                    expanded = false
-                                },
-                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                            ) {
-                                Text(optLabel, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
-            }
         }
-        Text(
-            if (viewModel.state.pollType == "single") stringResource(Res.string.single_choice_hint) else stringResource(
-                Res.string.multiple_choice_hint
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-        )
-    }
-}
-
-@Composable
-private fun SidebarButton(
-    text: String,
-    containerColor: Color,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand),
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(containerColor = containerColor)
-    ) {
-        Text(
-            text,
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center
-        )
     }
 }

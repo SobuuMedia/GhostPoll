@@ -52,6 +52,11 @@ tasks.register("dev") {
         )
             .directory(rootDir)
             .inheritIO()
+            .apply {
+                environment()["ADMIN_USERNAME"] = "admin"
+                environment()["ADMIN_PASSWORD"] = "admin"
+                environment()["PORT"] = "9000"
+            }
             .start()
 
         // Wait until backend is actually ready

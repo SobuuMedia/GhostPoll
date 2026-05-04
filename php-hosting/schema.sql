@@ -38,11 +38,12 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at  BIGINT       NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- IP-based login rate limiting (mirrors Ktor: max 10 attempts per minute).
-CREATE TABLE IF NOT EXISTS login_attempts (
+-- Generic per-IP rate limiting (mirrors Ktor backend).
+CREATE TABLE IF NOT EXISTS rate_limits (
     ip          VARCHAR(45)  NOT NULL,  -- supports IPv6
+    action      VARCHAR(32)  NOT NULL,
     attempted_at BIGINT      NOT NULL,
-    INDEX idx_ip_time (ip, attempted_at)
+    INDEX idx_ip_action_time (ip, action, attempted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Single project API key. Seeded automatically on first request; rotatable via admin endpoint.

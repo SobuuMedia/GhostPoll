@@ -142,10 +142,10 @@ object PollClient {
     // -----------------------------------------------------------------------
 
     /** Active server backend. Change this constant to switch backends. */
-    val ACTIVE_BACKEND = ServerBackend.PHP
+    val ACTIVE_BACKEND = ServerBackend.KTOR
 
     /** URL used when ACTIVE_BACKEND == ServerBackend.KTOR (local or Docker). */
-    private const val KTOR_BASE_URL = "http://localhost:8081"
+    private const val KTOR_BASE_URL = "http://localhost:9000"
 
     /** URL used when ACTIVE_BACKEND == ServerBackend.PHP (shared hosting). */
     private const val PHP_BASE_URL = "https://ghostpoll.getsobuu.com"

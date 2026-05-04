@@ -15,7 +15,7 @@
     <!-- Home -->
     <string name="app_name">GhostPoll</string>
     <string name="logout">Sair</string>
-    <string name="new_poll">+ Nova sondagem</string>
+    <string name="new_poll">Nova sondagem</string>
     <string name="scheduled_polls">Sondagens agendadas</string>
     <string name="active_polls">Sondagens ativas</string>
     <string name="finished_polls">Sondagens concluídas</string>

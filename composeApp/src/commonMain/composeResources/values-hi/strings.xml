@@ -15,7 +15,7 @@
     <!-- Home -->
     <string name="app_name">GhostPoll</string>
     <string name="logout">लॉग आउट</string>
-    <string name="new_poll">+ नया सर्वेक्षण</string>
+    <string name="new_poll">नया सर्वेक्षण</string>
     <string name="scheduled_polls">निर्धारित सर्वेक्षण</string>
     <string name="active_polls">सक्रिय सर्वेक्षण</string>
     <string name="finished_polls">समाप्त सर्वेक्षण</string>

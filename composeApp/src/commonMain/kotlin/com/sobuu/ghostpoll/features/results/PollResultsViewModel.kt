@@ -26,7 +26,7 @@ class PollResultsViewModel(private val pollId: String) : ViewModel() {
             try {
                 results = PollClient.getPollResults(pollId)
             } catch (e: Exception) {
-                error = e.message ?: "Failed to load results"
+                error = e.message
             } finally {
                 isLoading = false
             }

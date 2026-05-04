@@ -20,8 +20,17 @@ export async function POST(req: NextRequest) {
     const eventCode = notification.eventCode
     const userId = notification.additionalData?.["metadata.userId"] as string | undefined
     const recurringRef = notification.additionalData?.["recurring.recurringDetailReference"] as string | undefined
+    const merchantReference = notification.merchantReference
 
     if (!userId) continue
+
+    // Validate merchantReference format and consistency with metadata userId
+    if (
+      !merchantReference ||
+      !merchantReference.startsWith(`ghostpoll-sub-${userId}-`)
+    ) {
+      return NextResponse.json({ error: "Invalid merchant reference" }, { status: 400 })
+    }
 
     switch (eventCode) {
       case "AUTHORISATION":

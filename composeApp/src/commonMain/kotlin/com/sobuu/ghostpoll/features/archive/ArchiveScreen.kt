@@ -17,10 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,11 +34,12 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sobuu.ghostpoll.ArchivedEntry
+import com.sobuu.ghostpoll.ui.AppCard
+import com.sobuu.ghostpoll.ui.AppHeader
 import com.sobuu.ghostpoll.ui.IconArrowBack
 import com.sobuu.ghostpoll.ui.IconArrowForward
 import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.archived_polls
-import ghostpoll.composeapp.generated.resources.back
 import ghostpoll.composeapp.generated.resources.by_language
 import ghostpoll.composeapp.generated.resources.flag_ar
 import ghostpoll.composeapp.generated.resources.flag_de
@@ -64,7 +64,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val optionColors = listOf(
-    Color(0xFF4ECDC4),
+    Color(0xFF247BA0),
     Color(0xFFBB6BD9),
     Color(0xFFC5D86D),
     Color(0xFFD4956A),
@@ -73,134 +73,105 @@ private val optionColors = listOf(
 )
 
 @Composable
-fun ArchiveScreen(viewModel: ArchiveViewModel, onBack: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // ── Top bar ──────────────────────────────────────────────────────────
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.primary)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+fun ArchiveScreen(
+    viewModel: ArchiveViewModel,
+    isWide: Boolean,
+    onMenuClick: () -> Unit,
+    onBack: () -> Unit
+) {
+    val entries = viewModel.currentPageEntries
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader(
+            title = stringResource(Res.string.archived_polls),
+            subtitle = "${viewModel.entries.size} archived polls",
+            onMenuClick = onMenuClick.takeIf { !isWide }
+        )
+
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-            ) {
-                Icon(
-                    imageVector = IconArrowBack,
-                    contentDescription = stringResource(Res.string.back),
-                    tint = MaterialTheme.colorScheme.onPrimary
-                )
-            }
-            Text(
-                text = stringResource(Res.string.archived_polls),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-        }
-
-        val entries = viewModel.currentPageEntries
-
-        // ── Content ──────────────────────────────────────────────────────────
-        if (viewModel.entries.isEmpty()) {
-            Box(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(Res.string.no_archived_polls),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                    textAlign = TextAlign.Center
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                items(entries) { entry ->
-                    ArchivedPollCard(entry = entry)
+            if (viewModel.entries.isEmpty()) {
+                AppCard {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(200.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.no_archived_polls),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
+            } else {
+                entries.forEach { entry ->
+                    AppCard {
+                        ArchivedPollCard(entry = entry)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                PaginationBar(viewModel = viewModel)
             }
         }
-
-        // ── Pagination bar ────────────────────────────────────────────────────
-        HorizontalDivider()
-        PaginationBar(viewModel = viewModel)
     }
 }
-
-// ---------------------------------------------------------------------------
-// Poll card
-// ---------------------------------------------------------------------------
 
 @Composable
 private fun ArchivedPollCard(entry: ArchivedEntry) {
     val poll = entry.poll
-    val resultMap = entry.results.results          // Map<option_text, total_count>
-    val byLanguage = entry.results.byLanguage      // Map<lang_code, total_count>
+    val resultMap = entry.results.results
+    val byLanguage = entry.results.byLanguage
     val translation = poll.translations.firstOrNull()
     val options = translation?.options ?: emptyList()
     val maxCount = resultMap.values.maxOrNull()?.coerceAtLeast(1) ?: 1
     val hasResults = resultMap.isNotEmpty()
     val isMultilingual = poll.translations.size > 1
 
-    val typeBg = if (poll.multipleChoice) Color(0xFFEDE9FE) else Color(0xFFFFF7ED)
-    val typeText = if (poll.multipleChoice) Color(0xFF5B21B6) else Color(0xFF92400E)
-    val typeLabel =
-        if (poll.multipleChoice) stringResource(Res.string.multiple_choice) else stringResource(Res.string.single_choice)
+    val typeLabel = if (poll.multipleChoice) stringResource(Res.string.multiple_choice)
+    else stringResource(Res.string.single_choice)
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White)
-            .padding(24.dp)
-    ) {
-        // Status + type badges
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Badge(
+            BadgePill(
                 text = stringResource(Res.string.time_finished),
-                bg = Color(0xFFF3F4F6),
-                fg = Color(0xFF4B5563)
+                bg = MaterialTheme.colorScheme.surfaceVariant,
+                textColor = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Badge(text = typeLabel, bg = typeBg, fg = typeText)
+            BadgePill(
+                text = typeLabel,
+                bg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                textColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = translation?.question ?: "",
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.fillMaxWidth()
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Row(
-            modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
+            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             poll.translations.forEach { LanguageChip(it.language) }
         }
 
-        // Options with result bars — label column fixed to widest text, bars fill the rest
+        // Results
         Row(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.width(IntrinsicSize.Max).padding(end = 12.dp)) {
                 options.forEach { option ->
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Text(text = option, style = MaterialTheme.typography.bodySmall)
@@ -213,7 +184,7 @@ private fun ArchivedPollCard(entry: ArchivedEntry) {
                     val fraction = (count.toFloat() / maxCount).coerceIn(0.05f, 1f)
                     val color = optionColors[index % optionColors.size]
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(52.dp).padding(vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp).padding(vertical = 6.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Box(
@@ -242,51 +213,43 @@ private fun ArchivedPollCard(entry: ArchivedEntry) {
             Text(
                 text = "${stringResource(Res.string.total_responses)}: $total",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                modifier = Modifier.padding(top = 4.dp)
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
             )
 
-            // Language breakdown — shown only for multilingual polls
             if (isMultilingual && byLanguage.size > 1) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = stringResource(Res.string.by_language),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    byLanguage.entries
-                        .sortedByDescending { it.value }
-                        .forEach { (lang, count) ->
-                            val pct = if (total > 0) (count * 100 / total) else 0
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(languageFlag(lang)),
-                                    contentDescription = lang,
-                                    modifier = Modifier
-                                        .size(width = 18.dp, height = 12.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                )
-                                Text(
-                                    text = "$lang $count ($pct%)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
-                                )
-                            }
+                    byLanguage.entries.sortedByDescending { it.value }.forEach { (lang, count) ->
+                        val pct = if (total > 0) (count * 100 / total) else 0
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(languageFlag(lang)),
+                                contentDescription = lang,
+                                modifier = Modifier.size(width = 18.dp, height = 12.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
+                            Text(
+                                text = "$lang $count ($pct%)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
+                    }
                 }
             }
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// Pagination bar
-// ---------------------------------------------------------------------------
 
 @Composable
 private fun PaginationBar(viewModel: ArchiveViewModel) {
@@ -294,13 +257,10 @@ private fun PaginationBar(viewModel: ArchiveViewModel) {
     val currentPage = viewModel.currentPage
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Per-page size selector
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -308,21 +268,18 @@ private fun PaginationBar(viewModel: ArchiveViewModel) {
             Text(
                 text = stringResource(Res.string.per_page),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             PAGE_SIZE_OPTIONS.forEach { size ->
                 val selected = size == viewModel.pageSize
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else Color.Transparent
-                        )
+                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
                         .border(
                             width = 1.dp,
                             color = if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f),
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
                             shape = RoundedCornerShape(6.dp)
                         )
                         .clickable { viewModel.changePageSize(size) }
@@ -340,7 +297,6 @@ private fun PaginationBar(viewModel: ArchiveViewModel) {
             }
         }
 
-        // Page navigation
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -348,16 +304,14 @@ private fun PaginationBar(viewModel: ArchiveViewModel) {
             IconButton(
                 onClick = viewModel::previousPage,
                 enabled = currentPage > 0,
-                modifier = Modifier.pointerHoverIcon(
-                    if (currentPage > 0) PointerIcon.Hand else PointerIcon.Default
-                )
+                modifier = Modifier.pointerHoverIcon(if (currentPage > 0) PointerIcon.Hand else PointerIcon.Default)
             ) {
                 Icon(
                     imageVector = IconArrowBack,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = if (currentPage > 0) MaterialTheme.colorScheme.onBackground
-                    else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                 )
             }
             Text(
@@ -368,35 +322,29 @@ private fun PaginationBar(viewModel: ArchiveViewModel) {
             IconButton(
                 onClick = viewModel::nextPage,
                 enabled = currentPage < pageCount - 1,
-                modifier = Modifier.pointerHoverIcon(
-                    if (currentPage < pageCount - 1) PointerIcon.Hand else PointerIcon.Default
-                )
+                modifier = Modifier.pointerHoverIcon(if (currentPage < pageCount - 1) PointerIcon.Hand else PointerIcon.Default)
             ) {
                 Icon(
                     imageVector = IconArrowForward,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = if (currentPage < pageCount - 1) MaterialTheme.colorScheme.onBackground
-                    else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                 )
             }
         }
     }
 }
 
-// ---------------------------------------------------------------------------
-// Small helpers
-// ---------------------------------------------------------------------------
-
 @Composable
-private fun Badge(text: String, bg: Color, fg: Color) {
+private fun BadgePill(text: String, bg: Color, textColor: Color) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(bg)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelSmall, color = fg)
+        Text(text = text, style = MaterialTheme.typography.labelSmall, color = textColor)
     }
 }
 
@@ -419,8 +367,6 @@ private fun LanguageChip(code: String) {
     Image(
         painter = painterResource(languageFlag(code)),
         contentDescription = code,
-        modifier = Modifier
-            .size(width = 22.dp, height = 15.dp)
-            .clip(RoundedCornerShape(2.dp))
+        modifier = Modifier.size(width = 22.dp, height = 15.dp).clip(RoundedCornerShape(2.dp))
     )
 }

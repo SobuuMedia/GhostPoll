@@ -18,44 +18,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.sobuu.ghostpoll.IS_DEV_MODE
-import com.sobuu.ghostpoll.ui.IconArrowBack
+import com.sobuu.ghostpoll.reloadPage
+import com.sobuu.ghostpoll.ui.AppCard
+import com.sobuu.ghostpoll.ui.AppHeader
 import ghostpoll.composeapp.generated.resources.Res
-import ghostpoll.composeapp.generated.resources.api_key_copied
-import ghostpoll.composeapp.generated.resources.api_key_copy
-import ghostpoll.composeapp.generated.resources.api_key_rotate
-import ghostpoll.composeapp.generated.resources.api_key_rotate_confirm
-import ghostpoll.composeapp.generated.resources.api_key_rotate_title
-import ghostpoll.composeapp.generated.resources.back
-import ghostpoll.composeapp.generated.resources.cancel
 import ghostpoll.composeapp.generated.resources.dev_options
-import ghostpoll.composeapp.generated.resources.error_load_api_key
-import ghostpoll.composeapp.generated.resources.error_rotate_api_key
+import ghostpoll.composeapp.generated.resources.dev_options_label
+import ghostpoll.composeapp.generated.resources.duration_1d
 import ghostpoll.composeapp.generated.resources.flag_ar
 import ghostpoll.composeapp.generated.resources.flag_de
 import ghostpoll.composeapp.generated.resources.flag_en
@@ -64,6 +49,7 @@ import ghostpoll.composeapp.generated.resources.flag_fr
 import ghostpoll.composeapp.generated.resources.flag_hi
 import ghostpoll.composeapp.generated.resources.flag_it
 import ghostpoll.composeapp.generated.resources.flag_ja
+import ghostpoll.composeapp.generated.resources.flag_ko
 import ghostpoll.composeapp.generated.resources.flag_pt
 import ghostpoll.composeapp.generated.resources.flag_zh
 import ghostpoll.composeapp.generated.resources.lang_ar
@@ -77,18 +63,23 @@ import ghostpoll.composeapp.generated.resources.lang_ja
 import ghostpoll.composeapp.generated.resources.lang_ko
 import ghostpoll.composeapp.generated.resources.lang_pt
 import ghostpoll.composeapp.generated.resources.lang_zh
-import ghostpoll.composeapp.generated.resources.loading
-import ghostpoll.composeapp.generated.resources.rotate
+import ghostpoll.composeapp.generated.resources.multiple_choice
 import ghostpoll.composeapp.generated.resources.settings
-import ghostpoll.composeapp.generated.resources.settings_api_key
-import ghostpoll.composeapp.generated.resources.settings_api_key_hint
 import ghostpoll.composeapp.generated.resources.settings_appearance
+import ghostpoll.composeapp.generated.resources.settings_compact_mode
+import ghostpoll.composeapp.generated.resources.settings_compact_mode_hint
 import ghostpoll.composeapp.generated.resources.settings_dark_mode
 import ghostpoll.composeapp.generated.resources.settings_dark_mode_hint
+import ghostpoll.composeapp.generated.resources.settings_default_answer_type
+import ghostpoll.composeapp.generated.resources.settings_default_duration
+import ghostpoll.composeapp.generated.resources.settings_default_duration_hint
 import ghostpoll.composeapp.generated.resources.settings_language
+import ghostpoll.composeapp.generated.resources.settings_language_hint
+import ghostpoll.composeapp.generated.resources.settings_poll_defaults
+import ghostpoll.composeapp.generated.resources.settings_poll_defaults_hint
+import ghostpoll.composeapp.generated.resources.settings_subtitle
 import ghostpoll.composeapp.generated.resources.simulation_mode
 import ghostpoll.composeapp.generated.resources.simulation_mode_hint
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -126,333 +117,266 @@ private val languages = listOf(
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    isWide: Boolean,
+    onMenuClick: () -> Unit,
     onBack: () -> Unit
 ) {
-    LaunchedEffect(Unit) { viewModel.loadApiKey() }
-
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
     ) {
-        TopBar(onBack = onBack)
-
-        Text(
-            text = stringResource(Res.string.settings_language),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+        AppHeader(
+            title = stringResource(Res.string.settings),
+            subtitle = stringResource(Res.string.settings_subtitle),
+            onMenuClick = onMenuClick.takeIf { !isWide }
         )
 
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 140.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f)
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            items(languages) { lang ->
-                LanguageItem(
-                    language = lang,
-                    isSelected = lang.code == viewModel.locale,
-                    onClick = { viewModel.changeLocale(lang.code) }
-                )
-            }
-        }
-
-        AppearanceSection(
-            isDarkMode = viewModel.isDarkMode,
-            onToggle = viewModel::setDarkMode
-        )
-
-        ApiKeySection(
-            apiKey = viewModel.apiKey,
-            isLoading = viewModel.isLoadingKey,
-            error = viewModel.keyError,
-            onRotate = viewModel::rotateApiKey
-        )
-
-        if (IS_DEV_MODE) {
-            DevSection(
-                isSimulationEnabled = viewModel.isSimulationEnabled,
-                onToggle = viewModel::setSimulationEnabled
-            )
-        }
-    }
-}
-
-@Composable
-private fun TopBar(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-        ) {
-            Icon(
-                imageVector = IconArrowBack,
-                contentDescription = stringResource(Res.string.back),
-                tint = MaterialTheme.colorScheme.onPrimary
-            )
-        }
-        Text(
-            text = stringResource(Res.string.settings),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.padding(start = 4.dp)
-        )
-    }
-}
-
-@Composable
-private fun AppearanceSection(isDarkMode: Boolean, onToggle: (Boolean) -> Unit) {
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-    Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-        Text(
-            text = stringResource(Res.string.settings_appearance),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-            modifier = Modifier.padding(bottom = 12.dp)
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+            // Language card
+            AppCard {
                 Text(
-                    text = stringResource(Res.string.settings_dark_mode),
+                    text = stringResource(Res.string.settings_language),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+                Text(
+                    text = stringResource(Res.string.settings_language_hint),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp)
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(Res.string.settings_dark_mode_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-                )
-            }
-            Switch(
-                checked = isDarkMode,
-                onCheckedChange = onToggle,
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-            )
-        }
-    }
-}
-
-@Composable
-private fun DevSection(isSimulationEnabled: Boolean, onToggle: (Boolean) -> Unit) {
-    val amber = Color(0xFFF59E0B)
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-    Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = 12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(amber)
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = "DEV",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White
-                )
-            }
-            Text(
-                text = "  ${stringResource(Res.string.dev_options)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-                Text(
-                    text = stringResource(Res.string.simulation_mode),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(Res.string.simulation_mode_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-                )
-            }
-            Switch(
-                checked = isSimulationEnabled,
-                onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(checkedTrackColor = amber)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ApiKeySection(
-    apiKey: String?,
-    isLoading: Boolean,
-    error: ApiKeyError?,
-    onRotate: () -> Unit
-) {
-    val clipboardManager = LocalClipboardManager.current
-    var showConfirm by remember { mutableStateOf(false) }
-
-    if (showConfirm) {
-        AlertDialog(
-            onDismissRequest = { showConfirm = false },
-            title = { Text(stringResource(Res.string.api_key_rotate_title)) },
-            text = { Text(stringResource(Res.string.api_key_rotate_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showConfirm = false
-                    onRotate()
-                }) { Text(stringResource(Res.string.rotate)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirm = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            }
-        )
-    }
-
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-    Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-        Text(
-            text = stringResource(Res.string.settings_api_key),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
-        Text(
-            text = stringResource(Res.string.settings_api_key_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-            modifier = Modifier.padding(bottom = 12.dp)
-        )
-        when {
-            isLoading -> Text(
-                text = stringResource(Res.string.loading),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-            )
-
-            error != null -> Text(
-                text = stringResource(
-                    when (error) {
-                        ApiKeyError.Load -> Res.string.error_load_api_key
-                        ApiKeyError.Rotate -> Res.string.error_rotate_api_key
-                    }
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
-
-            apiKey != null -> {
-                var copied by remember { mutableStateOf(false) }
-                LaunchedEffect(copied) {
-                    if (copied) {
-                        delay(2000)
-                        copied = false
-                    }
-                }
-
-                val green = Color(0xFF10B981)
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 140.dp),
+                    contentPadding = PaddingValues(0.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.height(200.dp)
                 ) {
-                    Text(
-                        text = apiKey,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                    )
-                    TextButton(
-                        onClick = {
-                            clipboardManager.setText(AnnotatedString(apiKey))
-                            copied = true
-                        },
-                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = if (copied) stringResource(Res.string.api_key_copied)
-                            else stringResource(Res.string.api_key_copy),
-                            color = if (copied) green else MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelMedium
+                    items(languages) { lang ->
+                        LanguageChip(
+                            code = lang.code,
+                            isSelected = lang.code == viewModel.locale,
+                            onClick = {
+                                viewModel.changeLocale(lang.code)
+                                reloadPage()
+                            }
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            // Appearance card
+            AppCard {
                 Text(
-                    text = stringResource(Res.string.api_key_rotate),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f),
-                    modifier = Modifier
-                        .clickable { showConfirm = true }
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .padding(vertical = 4.dp)
+                    text = stringResource(Res.string.settings_appearance),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = 16.dp)
                 )
+                ToggleRow(
+                    title = stringResource(Res.string.settings_dark_mode),
+                    subtitle = stringResource(Res.string.settings_dark_mode_hint),
+                    checked = viewModel.isDarkMode,
+                    onCheckedChange = viewModel::setDarkMode
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
+                Spacer(modifier = Modifier.height(12.dp))
+                ToggleRow(
+                    title = stringResource(Res.string.settings_compact_mode),
+                    subtitle = stringResource(Res.string.settings_compact_mode_hint),
+                    checked = false,
+                    onCheckedChange = {}
+                )
+            }
+
+            // Poll defaults card
+            AppCard {
+                Text(
+                    text = stringResource(Res.string.settings_poll_defaults),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                Text(
+                    text = stringResource(Res.string.settings_poll_defaults_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+                DefaultOptionRow(
+                    title = stringResource(Res.string.settings_default_duration),
+                    subtitle = stringResource(Res.string.settings_default_duration_hint),
+                    value = stringResource(Res.string.duration_1d)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
+                Spacer(modifier = Modifier.height(12.dp))
+                DefaultOptionRow(
+                    title = stringResource(Res.string.settings_default_answer_type),
+                    subtitle = null,
+                    value = stringResource(Res.string.multiple_choice)
+                )
+            }
+
+            if (IS_DEV_MODE) {
+                AppCard {
+                    val amber = Color(0xFFF59E0B)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(amber)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                stringResource(Res.string.dev_options_label),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
+                            )
+                        }
+                        Text(
+                            text = "  ${stringResource(Res.string.dev_options)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    ToggleRow(
+                        title = stringResource(Res.string.simulation_mode),
+                        subtitle = stringResource(Res.string.simulation_mode_hint),
+                        checked = viewModel.isSimulationEnabled,
+                        onCheckedChange = viewModel::setSimulationEnabled
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun LanguageItem(
-    language: Language,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
+private fun LanguageChip(code: String, isSelected: Boolean, onClick: () -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (isSelected) primary.copy(alpha = 0.12f) else Color.Transparent)
+            .clip(RoundedCornerShape(50))
+            .background(if (isSelected) primary.copy(alpha = 0.1f) else Color.Transparent)
             .border(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = if (isSelected) primary else MaterialTheme.colorScheme.onBackground.copy(
-                    alpha = 0.15f
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color = if (isSelected) primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = 0.2f
                 ),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(50)
             )
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Image(
-            painter = painterResource(language.flagRes),
+            painter = painterResource(
+                when (code) {
+                    "es" -> Res.drawable.flag_es
+                    "fr" -> Res.drawable.flag_fr
+                    "de" -> Res.drawable.flag_de
+                    "pt" -> Res.drawable.flag_pt
+                    "it" -> Res.drawable.flag_it
+                    "zh" -> Res.drawable.flag_zh
+                    "ja" -> Res.drawable.flag_ja
+                    "ko" -> Res.drawable.flag_ko
+                    "ar" -> Res.drawable.flag_ar
+                    "hi" -> Res.drawable.flag_hi
+                    else -> Res.drawable.flag_en
+                }
+            ),
             contentDescription = null,
-            modifier = Modifier
-                .size(width = 24.dp, height = 16.dp)
-                .clip(RoundedCornerShape(2.dp))
+            modifier = Modifier.size(width = 20.dp, height = 14.dp).clip(RoundedCornerShape(2.dp))
         )
         Text(
-            text = languageName(language.code),
+            text = languageName(code),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onBackground
+            color = if (isSelected) primary else MaterialTheme.colorScheme.onBackground
         )
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (subtitle != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+        )
+    }
+}
+
+@Composable
+private fun DefaultOptionRow(title: String, subtitle: String?, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                    RoundedCornerShape(8.dp)
+                )
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
     }
 }

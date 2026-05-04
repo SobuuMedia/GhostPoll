@@ -3,10 +3,12 @@ package com.sobuu.ghostpoll
 import Screen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.sobuu.ghostpoll.features.archive.ArchiveScreen
 import com.sobuu.ghostpoll.features.archive.ArchiveViewModel
@@ -21,6 +23,7 @@ import com.sobuu.ghostpoll.features.settings.SettingsViewModel
 import com.sobuu.ghostpoll.features.users.UsersScreen
 import com.sobuu.ghostpoll.features.users.UsersViewModel
 import com.sobuu.ghostpoll.theme.GhostPollTheme
+import com.sobuu.ghostpoll.ui.AppLayout
 
 @Composable
 fun App(
@@ -48,54 +51,85 @@ fun App(
             composable(Screen.Login.route) {
                 LoginScreen(
                     viewModel = loginViewModel,
-                    onSettings = { navController.navigate(Screen.Settings.route) }
+                    settingsViewModel = settingsViewModel
                 )
             }
             composable(Screen.Home.route) {
                 val homeViewModel = remember { HomeViewModel() }
-                HomeScreen(
-                    viewModel = homeViewModel,
-                    onCreatePoll = { navController.navigate(Screen.CreatePoll.route) },
-                    onViewResults = {},
-                    onLogout = {
-                        loginViewModel.logout()
-                        navController.navigate(Screen.Login.route) { popUpTo(0) }
-                    },
-                    onSettings = { navController.navigate(Screen.Settings.route) },
-                    onViewArchive = { navController.navigate(Screen.Archive.route) },
-                    onUsers = { navController.navigate(Screen.Users.route) },
-                    currentUser = loginViewModel.state
-                )
+                AuthScreen(navController, loginViewModel) { isWide, onMenuClick ->
+                    HomeScreen(
+                        viewModel = homeViewModel,
+                        isWide = isWide,
+                        onMenuClick = onMenuClick,
+                        onCreatePoll = { navController.navigate(Screen.CreatePoll.route) }
+                    )
+                }
             }
             composable(Screen.CreatePoll.route) {
                 val createPollViewModel = remember { CreatePollViewModel() }
-                CreatePollScreen(
-                    viewModel = createPollViewModel,
-                    onBack = { navController.popBackStack() },
-                    onPollCreated = { navController.popBackStack() }
-                )
+                AuthScreen(navController, loginViewModel) { isWide, onMenuClick ->
+                    CreatePollScreen(
+                        viewModel = createPollViewModel,
+                        isWide = isWide,
+                        onMenuClick = onMenuClick,
+                        onBack = { navController.popBackStack() },
+                        onPollCreated = { navController.popBackStack() }
+                    )
+                }
             }
             composable(Screen.Settings.route) {
-                SettingsScreen(
-                    viewModel = settingsViewModel,
-                    onBack = { navController.popBackStack() }
-                )
+                AuthScreen(navController, loginViewModel) { isWide, onMenuClick ->
+                    SettingsScreen(
+                        viewModel = settingsViewModel,
+                        isWide = isWide,
+                        onMenuClick = onMenuClick,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
             composable(Screen.Archive.route) {
                 val archiveViewModel = remember { ArchiveViewModel() }
-                ArchiveScreen(
-                    viewModel = archiveViewModel,
-                    onBack = { navController.popBackStack() }
-                )
+                AuthScreen(navController, loginViewModel) { isWide, onMenuClick ->
+                    ArchiveScreen(
+                        viewModel = archiveViewModel,
+                        isWide = isWide,
+                        onMenuClick = onMenuClick,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
             composable(Screen.Users.route) {
                 val usersViewModel = remember { UsersViewModel() }
-                UsersScreen(
-                    viewModel = usersViewModel,
-                    currentUser = loginViewModel.state,
-                    onBack = { navController.popBackStack() }
-                )
+                AuthScreen(navController, loginViewModel) { isWide, onMenuClick ->
+                    UsersScreen(
+                        viewModel = usersViewModel,
+                        isWide = isWide,
+                        onMenuClick = onMenuClick,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun AuthScreen(
+    navController: NavController,
+    loginViewModel: LoginViewModel,
+    content: @Composable (isWide: Boolean, onMenuClick: () -> Unit) -> Unit
+) {
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = currentBackStackEntry?.destination?.route ?: ""
+    AppLayout(
+        currentRoute = currentRoute,
+        currentUser = loginViewModel.state,
+        onNavigate = { route -> navController.navigate(route) },
+        onLogout = {
+            loginViewModel.logout()
+            navController.navigate(Screen.Login.route) { popUpTo(0) }
+        }
+    ) { isWide, onMenuClick ->
+        content(isWide, onMenuClick)
     }
 }

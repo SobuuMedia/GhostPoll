@@ -14,13 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,14 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
-import com.sobuu.ghostpoll.ui.IconArrowBack
+import com.sobuu.ghostpoll.ui.AppCard
+import com.sobuu.ghostpoll.ui.AppHeader
 import ghostpoll.composeapp.generated.resources.Res
-import ghostpoll.composeapp.generated.resources.back
 import ghostpoll.composeapp.generated.resources.by_language
-import ghostpoll.composeapp.generated.resources.error_failed_load
+import ghostpoll.composeapp.generated.resources.error_failed_load_results
 import ghostpoll.composeapp.generated.resources.flag_ar
 import ghostpoll.composeapp.generated.resources.flag_de
 import ghostpoll.composeapp.generated.resources.flag_en
@@ -57,104 +52,83 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun PollResultsScreen(
     viewModel: PollResultsViewModel,
+    isWide: Boolean,
+    onMenuClick: () -> Unit,
     onBack: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Top bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.primary)
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(
-                onClick = onBack,
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-            ) {
-                Icon(
-                    imageVector = IconArrowBack,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = stringResource(Res.string.back),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
-            }
-            Text(
-                text = stringResource(Res.string.poll_results),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.padding(start = 8.dp)
-            )
-        }
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader(
+            title = stringResource(Res.string.poll_results),
+            subtitle = viewModel.results?.let { it.results.keys.firstOrNull() ?: "" } ?: "",
+            onMenuClick = onMenuClick.takeIf { !isWide }
+        )
 
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
             when {
                 viewModel.isLoading -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(300.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 }
-
                 viewModel.error != null -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    AppCard {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxWidth().padding(32.dp)
+                        ) {
                             Text(
-                                text = stringResource(Res.string.error_failed_load),
+                                text = viewModel.error
+                                    ?: stringResource(Res.string.error_failed_load_results),
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            Button(onClick = viewModel::loadResults) {
-                                Text(stringResource(Res.string.retry))
-                            }
+                            TextButton(onClick = viewModel::loadResults) { Text(stringResource(Res.string.retry)) }
                         }
                     }
                 }
-
                 viewModel.results != null -> {
                     val results = viewModel.results!!
                     val total = results.results.values.sum()
                     val isMultilingual = results.byLanguage.size > 1
 
                     Column(
-                        modifier = Modifier
-                            .widthIn(max = 600.dp)
-                            .fillMaxWidth()
-                            .padding(32.dp),
+                        modifier = Modifier.widthIn(max = 800.dp).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // ── Language totals (shown only for multilingual polls) ──────────
                         if (isMultilingual) {
-                            LanguageSummarySection(byLanguage = results.byLanguage, total = total)
-                            HorizontalDivider()
-                        }
-
-                        // ── Option rows ────────────────────────────────────────────────
-                        val sortedEntries = results.results.entries
-                            .sortedByDescending { it.value }
-
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(sortedEntries) { (option, count) ->
-                                ResultRow(
-                                    option = option,
-                                    count = count,
-                                    total = total,
-                                    langBreakdown = if (isMultilingual)
-                                        results.resultsByLanguage[option] ?: emptyMap()
-                                    else emptyMap()
+                            AppCard {
+                                LanguageSummarySection(
+                                    byLanguage = results.byLanguage,
+                                    total = total
                                 )
                             }
-                            item {
+                        }
+
+                        AppCard {
+                            val sortedEntries =
+                                results.results.entries.sortedByDescending { it.value }
+                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                sortedEntries.forEach { (option, count) ->
+                                    ResultRow(
+                                        option = option,
+                                        count = count,
+                                        total = total,
+                                        langBreakdown = if (isMultilingual) results.resultsByLanguage[option]
+                                            ?: emptyMap() else emptyMap()
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = "${stringResource(Res.string.total_responses)}: $total",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -165,31 +139,25 @@ fun PollResultsScreen(
     }
 }
 
-// ---------------------------------------------------------------------------
-// Language summary section
-// ---------------------------------------------------------------------------
-
 @Composable
 private fun LanguageSummarySection(byLanguage: Map<String, Int>, total: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = stringResource(Res.string.by_language),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
         )
-        byLanguage.entries
-            .sortedByDescending { it.value }
-            .forEach { (lang, count) ->
-                val pct = if (total > 0) count.toFloat() / total else 0f
-                LanguageRow(lang = lang, count = count, pct = pct)
-            }
+        byLanguage.entries.sortedByDescending { it.value }.forEach { (lang, count) ->
+            val pct = if (total > 0) count.toFloat() / total else 0f
+            LanguageRow(lang = lang, count = count, pct = pct)
+        }
     }
 }
 
 @Composable
 private fun LanguageRow(lang: String, count: Int, pct: Float) {
-    val barColor = MaterialTheme.colorScheme.secondary
-    val bgColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)
+    val barColor = MaterialTheme.colorScheme.primary
+    val bgColor = MaterialTheme.colorScheme.surfaceVariant
 
     Column {
         Row(
@@ -200,8 +168,7 @@ private fun LanguageRow(lang: String, count: Int, pct: Float) {
             Image(
                 painter = painterResource(languageFlag(lang)),
                 contentDescription = lang,
-                modifier = Modifier
-                    .size(width = 20.dp, height = 14.dp)
+                modifier = Modifier.size(width = 20.dp, height = 14.dp)
                     .clip(RoundedCornerShape(2.dp))
             )
             Text(
@@ -212,29 +179,15 @@ private fun LanguageRow(lang: String, count: Int, pct: Float) {
             Text(
                 text = "$count (${(pct * 100).toInt()}%)",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Spacer(modifier = Modifier.height(3.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .background(bgColor)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(pct)
-                    .fillMaxHeight()
-                    .background(barColor)
-            )
+        Box(modifier = Modifier.fillMaxWidth().height(6.dp).background(bgColor)) {
+            Box(modifier = Modifier.fillMaxWidth(pct).fillMaxHeight().background(barColor))
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// Option result row
-// ---------------------------------------------------------------------------
 
 @Composable
 private fun ResultRow(
@@ -245,76 +198,64 @@ private fun ResultRow(
 ) {
     val pct = if (total > 0) count.toFloat() / total else 0f
     val barColor = MaterialTheme.colorScheme.primary
-    val bgColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)
+    val bgColor = MaterialTheme.colorScheme.surfaceVariant
 
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 option,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = "$count (${(pct * 100).toInt()}%)",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(12.dp)
+            modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp))
                 .background(bgColor)
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth(pct)
-                    .fillMaxHeight()
+                modifier = Modifier.fillMaxWidth(pct).fillMaxHeight().clip(RoundedCornerShape(6.dp))
                     .background(barColor)
             )
         }
 
-        // Per-option language breakdown — only when the option has votes from multiple languages
-        // or when we're in a multilingual context and want to show which language responded
         if (langBreakdown.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(start = 2.dp)
             ) {
-                langBreakdown.entries
-                    .sortedByDescending { it.value }
-                    .forEach { (lang, langCount) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(languageFlag(lang)),
-                                contentDescription = lang,
-                                modifier = Modifier
-                                    .size(width = 14.dp, height = 10.dp)
-                                    .clip(RoundedCornerShape(1.dp))
-                            )
-                            Text(
-                                text = "$lang: $langCount",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-                            )
-                        }
+                langBreakdown.entries.sortedByDescending { it.value }.forEach { (lang, langCount) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(languageFlag(lang)),
+                            contentDescription = lang,
+                            modifier = Modifier.size(width = 14.dp, height = 10.dp)
+                                .clip(RoundedCornerShape(1.dp))
+                        )
+                        Text(
+                            text = "$lang: $langCount",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
+                }
             }
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// Flag helper
-// ---------------------------------------------------------------------------
 
 private fun languageFlag(lang: String): DrawableResource = when (lang) {
     "es" -> Res.drawable.flag_es

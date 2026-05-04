@@ -15,7 +15,7 @@
     <!-- Home -->
     <string name="app_name">GhostPoll</string>
     <string name="logout">ログアウト</string>
-    <string name="new_poll">+ 新規アンケート</string>
+    <string name="new_poll">新規アンケート</string>
     <string name="scheduled_polls">予定中のアンケート</string>
     <string name="active_polls">実施中のアンケート</string>
     <string name="finished_polls">終了したアンケート</string>

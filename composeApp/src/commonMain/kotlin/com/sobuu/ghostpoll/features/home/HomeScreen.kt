@@ -3,12 +3,8 @@ package com.sobuu.ghostpoll.features.home
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -26,7 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -40,28 +35,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.sobuu.ghostpoll.Poll
 import com.sobuu.ghostpoll.PollResults
-import com.sobuu.ghostpoll.features.login.LoginState
+import com.sobuu.ghostpoll.ui.AppCard
+import com.sobuu.ghostpoll.ui.AppHeader
+import com.sobuu.ghostpoll.ui.IconAdd
 import com.sobuu.ghostpoll.ui.IconArchive
-import com.sobuu.ghostpoll.ui.IconArrowBack
-import com.sobuu.ghostpoll.ui.IconArrowForward
-import com.sobuu.ghostpoll.ui.IconPeople
-import com.sobuu.ghostpoll.ui.IconSettings
+import com.sobuu.ghostpoll.ui.IconPoll
 import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.active_polls
 import ghostpoll.composeapp.generated.resources.app_name
 import ghostpoll.composeapp.generated.resources.archive
-import ghostpoll.composeapp.generated.resources.archived_polls
 import ghostpoll.composeapp.generated.resources.error_failed_load
 import ghostpoll.composeapp.generated.resources.finished_polls
 import ghostpoll.composeapp.generated.resources.flag_ar
@@ -75,7 +65,18 @@ import ghostpoll.composeapp.generated.resources.flag_ja
 import ghostpoll.composeapp.generated.resources.flag_ko
 import ghostpoll.composeapp.generated.resources.flag_pt
 import ghostpoll.composeapp.generated.resources.flag_zh
-import ghostpoll.composeapp.generated.resources.logout
+import ghostpoll.composeapp.generated.resources.month_1
+import ghostpoll.composeapp.generated.resources.month_10
+import ghostpoll.composeapp.generated.resources.month_11
+import ghostpoll.composeapp.generated.resources.month_12
+import ghostpoll.composeapp.generated.resources.month_2
+import ghostpoll.composeapp.generated.resources.month_3
+import ghostpoll.composeapp.generated.resources.month_4
+import ghostpoll.composeapp.generated.resources.month_5
+import ghostpoll.composeapp.generated.resources.month_6
+import ghostpoll.composeapp.generated.resources.month_7
+import ghostpoll.composeapp.generated.resources.month_8
+import ghostpoll.composeapp.generated.resources.month_9
 import ghostpoll.composeapp.generated.resources.multiple_choice
 import ghostpoll.composeapp.generated.resources.new_poll
 import ghostpoll.composeapp.generated.resources.no_active_polls
@@ -83,7 +84,6 @@ import ghostpoll.composeapp.generated.resources.no_finished_polls
 import ghostpoll.composeapp.generated.resources.no_scheduled_polls
 import ghostpoll.composeapp.generated.resources.retry
 import ghostpoll.composeapp.generated.resources.scheduled_polls
-import ghostpoll.composeapp.generated.resources.settings
 import ghostpoll.composeapp.generated.resources.single_choice
 import ghostpoll.composeapp.generated.resources.tab_active
 import ghostpoll.composeapp.generated.resources.tab_finished
@@ -93,74 +93,76 @@ import ghostpoll.composeapp.generated.resources.time_left
 import ghostpoll.composeapp.generated.resources.time_starting_now
 import ghostpoll.composeapp.generated.resources.time_starts_in
 import ghostpoll.composeapp.generated.resources.total_responses
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
-// Option bar colours, cycling per index
-private val optionColors = listOf(
-    Color(0xFF4ECDC4),
-    Color(0xFFBB6BD9),
-    Color(0xFFC5D86D),
-    Color(0xFFD4956A),
-    Color(0xFF6C9DE8),
-    Color(0xFFFF8C42)
-)
-
-/** Minimum width at which the 3-column layout is used instead of tabs. */
-private val MULTI_COLUMN_BREAKPOINT = 800.dp
+private val TealBar = Color(0xFF247BA0)
+private val GrayBar = Color(0xFFF3F4F6)
+private val GrayBarDark = Color(0xFF374151)
 
 @Composable
-private fun TimeLabel.toDisplayString(): String = when (this) {
-    is TimeLabel.Finished -> stringResource(Res.string.time_finished)
-    is TimeLabel.StartingNow -> stringResource(Res.string.time_starting_now)
-    is TimeLabel.StartsIn -> stringResource(Res.string.time_starts_in, amount)
-    is TimeLabel.Left -> stringResource(Res.string.time_left, amount)
-}
+private fun monthString(m: Int): String = stringResource(
+    when (m) {
+        1 -> Res.string.month_1
+        2 -> Res.string.month_2
+        3 -> Res.string.month_3
+        4 -> Res.string.month_4
+        5 -> Res.string.month_5
+        6 -> Res.string.month_6
+        7 -> Res.string.month_7
+        8 -> Res.string.month_8
+        9 -> Res.string.month_9
+        10 -> Res.string.month_10
+        11 -> Res.string.month_11
+        else -> Res.string.month_12
+    }
+)
 
-/**
- * Home screen that lists polls grouped into Scheduled / Active / Finished.
- *
- * Layout adapts to available width:
- * - **≥ 800 dp** — three side-by-side columns (desktop / tablet landscape)
- * - **< 800 dp**  — single column with a tab bar at the top (mobile / tablet portrait)
- */
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onCreatePoll: () -> Unit,
-    onViewResults: (String) -> Unit,
-    onLogout: () -> Unit,
-    onSettings: () -> Unit,
-    onViewArchive: () -> Unit,
-    onUsers: () -> Unit = {},
-    currentUser: LoginState = LoginState()
+    isWide: Boolean,
+    onMenuClick: () -> Unit,
+    onCreatePoll: () -> Unit
 ) {
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-    ) {
-        val isWide = maxWidth >= MULTI_COLUMN_BREAKPOINT
+    val now = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
+    val dateSubtitle = "${monthString(now.monthNumber)} ${now.dayOfMonth}, ${now.year}"
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            TopBar(
-                onLogout = onLogout,
-                onSettings = onSettings,
-                onViewArchive = onViewArchive,
-                onUsers = onUsers,
-                showUsers = currentUser.role == "admin"
+    Column(modifier = Modifier.fillMaxSize()) {
+        AppHeader(
+            title = stringResource(Res.string.app_name),
+            subtitle = dateSubtitle,
+            onMenuClick = onMenuClick.takeIf { !isWide }
+        ) {
+            Button(
+                onClick = onCreatePoll,
+                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Icon(IconAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(Res.string.new_poll),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+
+        when {
+            viewModel.isLoading -> LoadingState()
+            viewModel.error != null -> ErrorState(
+                message = stringResource(Res.string.error_failed_load),
+                onRetry = viewModel::loadPolls,
+                retryLabel = stringResource(Res.string.retry)
             )
 
-            when {
-                viewModel.isLoading -> LoadingState()
-                viewModel.error != null -> ErrorState(
-                    message = stringResource(Res.string.error_failed_load),
-                    onRetry = viewModel::loadPolls,
-                    retryLabel = stringResource(Res.string.retry)
-                )
-
-                isWide -> WideLayout(viewModel = viewModel, onCreatePoll = onCreatePoll)
-                else -> NarrowLayout(viewModel = viewModel, onCreatePoll = onCreatePoll)
-            }
+            isWide -> WideLayout(viewModel = viewModel)
+            else -> NarrowLayout(viewModel = viewModel)
         }
     }
 }
@@ -170,39 +172,40 @@ fun HomeScreen(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun WideLayout(viewModel: HomeViewModel, onCreatePoll: () -> Unit) {
-    NewPollButton(label = stringResource(Res.string.new_poll), onCreatePoll = onCreatePoll)
-
+private fun WideLayout(viewModel: HomeViewModel) {
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        PollColumn(
+        DashboardColumn(
             title = stringResource(Res.string.scheduled_polls),
+            count = viewModel.scheduledPolls.size,
             polls = viewModel.scheduledPolls,
             results = emptyMap(),
             timeLabel = { viewModel.getTimeLabel(it) },
-            showEmptyResults = true,
+            showResults = false,
             emptyMessage = stringResource(Res.string.no_scheduled_polls),
             modifier = Modifier.weight(1f)
         )
-        PollColumn(
+        DashboardColumn(
             title = stringResource(Res.string.active_polls),
+            count = viewModel.activePolls.size,
             polls = viewModel.activePolls,
             results = viewModel.results,
             timeLabel = { viewModel.getTimeLabel(it) },
-            showEmptyResults = false,
+            showResults = true,
             emptyMessage = stringResource(Res.string.no_active_polls),
             modifier = Modifier.weight(1f)
         )
-        PollColumn(
+        DashboardColumn(
             title = stringResource(Res.string.finished_polls),
+            count = viewModel.finishedPolls.size,
             polls = viewModel.finishedPolls,
             results = viewModel.results,
             timeLabel = { TimeLabel.Finished },
-            showEmptyResults = false,
+            showResults = true,
             emptyMessage = stringResource(Res.string.no_finished_polls),
             onArchive = viewModel::archivePoll,
             modifier = Modifier.weight(1f)
@@ -211,7 +214,7 @@ private fun WideLayout(viewModel: HomeViewModel, onCreatePoll: () -> Unit) {
 }
 
 @Composable
-private fun NarrowLayout(viewModel: HomeViewModel, onCreatePoll: () -> Unit) {
+private fun NarrowLayout(viewModel: HomeViewModel) {
     val tabs = listOf(
         stringResource(Res.string.tab_scheduled),
         stringResource(Res.string.tab_active),
@@ -223,170 +226,400 @@ private fun NarrowLayout(viewModel: HomeViewModel, onCreatePoll: () -> Unit) {
     TabRow(
         selectedTabIndex = selectedTab,
         containerColor = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.primary
+        contentColor = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp)
     ) {
         tabs.forEachIndexed { index, title ->
             Tab(
                 selected = selectedTab == index,
                 onClick = { selectedTab = index },
-                text = {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+                text = { Text(title, style = MaterialTheme.typography.labelLarge) }
             )
         }
     }
 
-    NewPollButton(label = stringResource(Res.string.new_poll), onCreatePoll = onCreatePoll)
-
-    val noFinished = stringResource(Res.string.no_finished_polls)
-    val (polls, showEmpty, emptyMsg, showResults) = when (selectedTab) {
-        0 -> TabData(
+    val (polls, showResults, emptyMsg, onArchive) = when (selectedTab) {
+        0 -> Quad(
             viewModel.scheduledPolls,
             false,
             stringResource(Res.string.no_scheduled_polls),
-            true
+            null
         )
 
-        1 -> TabData(
-            viewModel.activePolls,
-            false,
-            stringResource(Res.string.no_active_polls),
-            false
+        1 -> Quad(viewModel.activePolls, true, stringResource(Res.string.no_active_polls), null)
+        else -> Quad(
+            viewModel.finishedPolls,
+            true,
+            stringResource(Res.string.no_finished_polls),
+            viewModel::archivePoll
         )
-
-        else -> TabData(viewModel.finishedPolls, false, noFinished, false)
     }
 
-    PollColumn(
+    DashboardColumn(
         title = "",
+        count = polls.size,
         polls = polls,
-        results = if (showResults) emptyMap() else viewModel.results,
-        timeLabel = { poll ->
-            if (selectedTab == 2) TimeLabel.Finished
-            else viewModel.getTimeLabel(poll)
-        },
-        showEmptyResults = showResults,
+        results = if (showResults) viewModel.results else emptyMap(),
+        timeLabel = { if (selectedTab == 2) TimeLabel.Finished else viewModel.getTimeLabel(it) },
+        showResults = showResults,
         emptyMessage = emptyMsg,
-        onArchive = if (selectedTab == 2) viewModel::archivePoll else null,
+        onArchive = onArchive,
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(16.dp)
     )
 }
 
-/** Helper to keep the when-expression tidy. */
-private data class TabData(
+private data class Quad(
     val polls: List<Poll>,
-    val showEmptyResults: Boolean,
+    val showResults: Boolean,
     val emptyMessage: String,
-    val useEmptyResults: Boolean
+    val onArchive: ((Poll) -> Unit)?
 )
 
 // ---------------------------------------------------------------------------
-// Shared sub-components
+// Column
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun TopBar(
-    onLogout: () -> Unit,
-    onSettings: () -> Unit,
-    onViewArchive: () -> Unit,
-    onUsers: () -> Unit = {},
-    showUsers: Boolean = false
+private fun DashboardColumn(
+    title: String,
+    count: Int,
+    polls: List<Poll>,
+    results: Map<String, PollResults>,
+    timeLabel: (Poll) -> TimeLabel,
+    showResults: Boolean,
+    modifier: Modifier = Modifier,
+    emptyMessage: String = "",
+    onArchive: ((Poll) -> Unit)? = null
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(Res.string.app_name),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.padding(start = 8.dp)
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                onClick = onViewArchive,
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-            ) {
-                Icon(
-                    imageVector = IconArchive,
-                    contentDescription = stringResource(Res.string.archived_polls),
-                    tint = MaterialTheme.colorScheme.onPrimary
-                )
-            }
-            if (showUsers) {
-                IconButton(
-                    onClick = onUsers,
-                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+    var page by remember(polls) { mutableStateOf(0) }
+
+    AppCard(modifier = modifier) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (title.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(bottom = 16.dp)
                 ) {
-                    Icon(
-                        imageVector = IconPeople,
-                        contentDescription = "Manage users",
-                        tint = MaterialTheme.colorScheme.onPrimary
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
+                    CountBadge(count = count)
                 }
             }
-            IconButton(
-                onClick = onSettings,
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-            ) {
-                Icon(
-                    imageVector = IconSettings,
-                    contentDescription = stringResource(Res.string.settings),
-                    tint = MaterialTheme.colorScheme.onPrimary
-                )
+
+            if (polls.isEmpty()) {
+                EmptyColumnState(message = emptyMessage)
+                return@AppCard
             }
-            TextButton(
-                onClick = onLogout,
-                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-            ) {
-                Text(
-                    text = stringResource(Res.string.logout),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Icon(
-                    imageVector = IconArrowForward,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.padding(start = 4.dp).size(16.dp)
+
+            val poll = polls.getOrNull(page) ?: return@AppCard
+            val fullResults = if (showResults) results[poll.id] else null
+            val pollResults = fullResults?.results ?: emptyMap()
+
+            NewPollResultCard(
+                poll = poll,
+                results = pollResults,
+                timeLabel = timeLabel(poll),
+                onArchive = onArchive?.let { { it(poll) } }
+            )
+
+            if (polls.size > 1) {
+                Spacer(modifier = Modifier.height(12.dp))
+                PageDots(
+                    count = polls.size,
+                    current = page,
+                    onSelect = { page = it }
                 )
             }
         }
     }
 }
 
+// ---------------------------------------------------------------------------
+// Poll card (new design)
+// ---------------------------------------------------------------------------
+
 @Composable
-private fun NewPollButton(label: String, onCreatePoll: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(end = 24.dp, top = 16.dp, bottom = 8.dp),
-        contentAlignment = Alignment.CenterEnd
-    ) {
-        Button(
-            onClick = onCreatePoll,
-            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+private fun NewPollResultCard(
+    poll: Poll,
+    results: Map<String, Int>,
+    timeLabel: TimeLabel,
+    onArchive: (() -> Unit)? = null
+) {
+    val translation = poll.translations.firstOrNull()
+    val options = translation?.options ?: emptyList()
+    val total = results.values.sum().coerceAtLeast(1)
+    val hasResults = results.isNotEmpty()
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Title + flags
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
         ) {
             Text(
-                text = label,
-                color = MaterialTheme.colorScheme.onPrimary,
+                text = translation?.question ?: "",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                poll.translations.forEach { LanguageChip(it.language) }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Badges
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusBadge(timeLabel)
+            PollTypeBadge(poll.multipleChoice)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Result bars
+        val isFinished = timeLabel is TimeLabel.Finished
+        options.forEach { option ->
+            val count = results[option] ?: 0
+            val pct = if (total > 0) (count * 100 / total) else 0
+            ResultBarRow(
+                label = option,
+                pct = pct,
+                isFinished = isFinished
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        // Bottom row
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (hasResults) "${results.values.sum()} ${stringResource(Res.string.total_responses)}" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (onArchive != null) {
+                TextButton(
+                    onClick = onArchive,
+                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                ) {
+                    Icon(
+                        imageVector = IconArchive,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(Res.string.archive),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultBarRow(label: String, pct: Int, isFinished: Boolean) {
+    val trackColor =
+        if (MaterialTheme.colorScheme.background == Color(0xFFF1F5F9)) GrayBar else GrayBarDark
+    val fillColor = if (isFinished && pct > 0) TealBar else trackColor
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.width(IntrinsicSize.Max)
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(28.dp)
+                .clip(RoundedCornerShape(50))
+                .background(trackColor)
+        ) {
+            if (pct > 0) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(pct / 100f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(fillColor)
+                )
+            }
+        }
+        Text(
+            text = "$pct%",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(40.dp),
+            textAlign = TextAlign.End
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Badges & chips
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun StatusBadge(timeLabel: TimeLabel) {
+    val labelStr = timeLabel.toDisplayString()
+    val bg = when (timeLabel) {
+        is TimeLabel.Finished -> MaterialTheme.colorScheme.primary
+        is TimeLabel.StartingNow -> Color(0xFF22C55E)
+        is TimeLabel.StartsIn -> Color(0xFFDBEAFE)
+        is TimeLabel.Left -> Color(0xFFD1FAE5)
+    }
+    val textColor = when (timeLabel) {
+        is TimeLabel.Finished -> Color.White
+        is TimeLabel.StartingNow -> Color.White
+        is TimeLabel.StartsIn -> Color(0xFF1D4ED8)
+        is TimeLabel.Left -> Color(0xFF065F46)
+    }
+    BadgePill(text = labelStr, bg = bg, textColor = textColor)
+}
+
+@Composable
+private fun PollTypeBadge(multipleChoice: Boolean) {
+    val label = if (multipleChoice) stringResource(Res.string.multiple_choice)
+    else stringResource(Res.string.single_choice)
+    BadgePill(
+        text = label,
+        bg = MaterialTheme.colorScheme.surfaceVariant,
+        textColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
+private fun CountBadge(count: Int) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 10.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = "$count",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun BadgePill(text: String, bg: Color, textColor: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+            color = textColor
+        )
+    }
+}
+
+@Composable
+private fun LanguageChip(code: String) {
+    Image(
+        painter = painterResource(languageFlag(code)),
+        contentDescription = code,
+        modifier = Modifier
+            .size(width = 22.dp, height = 15.dp)
+            .clip(RoundedCornerShape(2.dp))
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Empty state
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun EmptyColumnState(message: String) {
+    Box(
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = IconPoll,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = message,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                textAlign = TextAlign.Center
             )
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Pagination dots
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun PageDots(count: Int, current: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(count) { i ->
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .size(if (i == current) 10.dp else 8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (i == current) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                    )
+                    .clickable { onSelect(i) }
+                    .pointerHoverIcon(PointerIcon.Hand)
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Loading / Error
+// ---------------------------------------------------------------------------
 
 @Composable
 private fun LoadingState() {
@@ -406,115 +639,16 @@ private fun ErrorState(message: String, onRetry: () -> Unit, retryLabel: String)
     }
 }
 
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
 @Composable
-private fun PollColumn(
-    title: String,
-    polls: List<Poll>,
-    results: Map<String, PollResults>,
-    timeLabel: (Poll) -> TimeLabel,
-    showEmptyResults: Boolean,
-    modifier: Modifier = Modifier,
-    emptyMessage: String = "",
-    onArchive: ((Poll) -> Unit)? = null
-) {
-    var page by remember(polls) { mutableStateOf(0) }
-
-    Column(modifier = modifier) {
-        if (title.isNotEmpty()) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-        }
-
-        if (polls.isEmpty() && emptyMessage.isNotEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = emptyMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                    textAlign = TextAlign.Center
-                )
-            }
-            return@Column
-        }
-
-        if (polls.isNotEmpty()) {
-            val poll = polls.getOrNull(page) ?: return@Column
-            val fullResults = if (showEmptyResults) null else results[poll.id]
-            val pollResults = fullResults?.results ?: emptyMap()
-            val byLanguage = fullResults?.byLanguage ?: emptyMap()
-            val resultsByLanguage = fullResults?.resultsByLanguage ?: emptyMap()
-
-            PollCard(
-                poll = poll,
-                results = pollResults,
-                byLanguage = byLanguage,
-                resultsByLanguage = resultsByLanguage,
-                timeLabel = timeLabel(poll),
-                onArchive = onArchive?.let { archive -> { archive(poll) } },
-                modifier = Modifier.weight(1f)
-            )
-
-            if (polls.size > 1) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { if (page > 0) page-- },
-                        enabled = page > 0,
-                        modifier = Modifier.pointerHoverIcon(
-                            if (page > 0) PointerIcon.Hand else PointerIcon.Default
-                        )
-                    ) {
-                        Icon(
-                            imageVector = IconArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = if (page > 0) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                        )
-                    }
-                    polls.indices.forEach { i ->
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .size(if (i == page) 10.dp else 8.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (i == page) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                                )
-                                .clickable { page = i }
-                                .pointerHoverIcon(PointerIcon.Hand)
-                        )
-                    }
-                    IconButton(
-                        onClick = { if (page < polls.lastIndex) page++ },
-                        enabled = page < polls.lastIndex,
-                        modifier = Modifier.pointerHoverIcon(
-                            if (page < polls.lastIndex) PointerIcon.Hand else PointerIcon.Default
-                        )
-                    ) {
-                        Icon(
-                            imageVector = IconArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = if (page < polls.lastIndex) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                        )
-                    }
-                }
-            }
-        }
-    }
+private fun TimeLabel.toDisplayString(): String = when (this) {
+    is TimeLabel.Finished -> stringResource(Res.string.time_finished)
+    is TimeLabel.StartingNow -> stringResource(Res.string.time_starting_now)
+    is TimeLabel.StartsIn -> stringResource(Res.string.time_starts_in, amount)
+    is TimeLabel.Left -> stringResource(Res.string.time_left, amount)
 }
 
 private fun languageFlag(lang: String): DrawableResource = when (lang) {
@@ -529,249 +663,4 @@ private fun languageFlag(lang: String): DrawableResource = when (lang) {
     "ar" -> Res.drawable.flag_ar
     "hi" -> Res.drawable.flag_hi
     else -> Res.drawable.flag_en
-}
-
-@Composable
-private fun LanguageBreakdownTooltip(breakdown: Map<String, Int>, total: Int) {
-    Column(
-        modifier = Modifier
-            .shadow(8.dp, RoundedCornerShape(8.dp))
-            .background(Color.White, RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        breakdown.entries.sortedByDescending { it.value }.forEach { (lang, count) ->
-            val pct = if (total > 0) (count.toFloat() / total * 100).toInt() else 0
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Image(
-                    painter = painterResource(languageFlag(lang)),
-                    contentDescription = lang,
-                    modifier = Modifier
-                        .size(width = 16.dp, height = 11.dp)
-                        .clip(RoundedCornerShape(1.dp))
-                )
-                Text(
-                    text = "$lang: $count ($pct%)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF374151)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LanguageChip(code: String) {
-    Image(
-        painter = painterResource(languageFlag(code)),
-        contentDescription = code,
-        modifier = Modifier
-            .size(width = 22.dp, height = 15.dp)
-            .clip(RoundedCornerShape(2.dp))
-    )
-}
-
-@Composable
-private fun StatusBadge(poll: Poll, timeLabel: TimeLabel) {
-    val timeLabelStr = timeLabel.toDisplayString()
-    val (badgeBg, badgeText) = when (poll.status) {
-        "active" -> Color(0xFFD1FAE5) to Color(0xFF065F46)
-        "scheduled" -> Color(0xFFDBEAFE) to Color(0xFF1D4ED8)
-        else -> Color(0xFFF3F4F6) to Color(0xFF4B5563)
-    }
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(badgeBg)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = timeLabelStr,
-            style = MaterialTheme.typography.labelSmall,
-            color = badgeText
-        )
-    }
-}
-
-@Composable
-private fun PollTypeBadge(multipleChoice: Boolean) {
-    val typeBg = if (multipleChoice) Color(0xFFEDE9FE) else Color(0xFFFFF7ED)
-    val typeText = if (multipleChoice) Color(0xFF5B21B6) else Color(0xFF92400E)
-    val typeLabel =
-        if (multipleChoice) stringResource(Res.string.multiple_choice) else stringResource(Res.string.single_choice)
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(typeBg)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = typeLabel,
-            style = MaterialTheme.typography.labelSmall,
-            color = typeText
-        )
-    }
-}
-
-@Composable
-private fun PollCard(
-    poll: Poll,
-    results: Map<String, Int>,
-    byLanguage: Map<String, Int> = emptyMap(),
-    resultsByLanguage: Map<String, Map<String, Int>> = emptyMap(),
-    timeLabel: TimeLabel,
-    onArchive: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    val translation = poll.translations.firstOrNull()
-    val options = translation?.options ?: emptyList()
-    val maxCount = results.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-    val isMultilingual = byLanguage.size > 1
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White)
-            .padding(24.dp)
-    ) {
-        // Status + poll type badges
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            StatusBadge(poll = poll, timeLabel = timeLabel)
-            PollTypeBadge(multipleChoice = poll.multipleChoice)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = translation?.question ?: "",
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(
-            modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            poll.translations.forEach { LanguageChip(it.language) }
-        }
-
-        val hasResults = results.isNotEmpty()
-        Row(modifier = Modifier.fillMaxWidth()) {
-            // Label column — width = widest option text so all bars start at the same x
-            Column(modifier = Modifier.width(IntrinsicSize.Max).padding(end = 12.dp)) {
-                options.forEach { option ->
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Text(text = option, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            // Bar column — fills remaining space
-            Column(modifier = Modifier.weight(1f)) {
-                options.forEachIndexed { index, option ->
-                    val count = results[option] ?: 0
-                    val fraction = (count.toFloat() / maxCount).coerceIn(0.05f, 1f)
-                    val color = optionColors[index % optionColors.size]
-                    val barInteraction = remember { MutableInteractionSource() }
-                    val isBarHovered by barInteraction.collectIsHoveredAsState()
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(52.dp).padding(vertical = 8.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(if (hasResults) fraction else 0f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(50))
-                                .background(color)
-                                .hoverable(barInteraction),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (hasResults && count > 0) {
-                                Text(
-                                    text = "$count",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = Color.White),
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
-                            }
-                        }
-                        if (isBarHovered && isMultilingual) {
-                            val langBreakdown = resultsByLanguage[option] ?: emptyMap()
-                            if (langBreakdown.isNotEmpty()) {
-                                Popup(
-                                    alignment = Alignment.BottomStart,
-                                    offset = IntOffset(0, -4),
-                                    properties = PopupProperties(focusable = false)
-                                ) {
-                                    LanguageBreakdownTooltip(
-                                        breakdown = langBreakdown,
-                                        total = count
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Bottom row: total responses (left) + archive button (right, finished only)
-        if (hasResults || onArchive != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            val totalInteraction = remember { MutableInteractionSource() }
-            val isTotalHovered by totalInteraction.collectIsHoveredAsState()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier.weight(1f).hoverable(totalInteraction)
-                ) {
-                    Text(
-                        text = if (hasResults) "${stringResource(Res.string.total_responses)}: ${results.values.sum()}" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(start = 4.dp)
-                    )
-                    if (isTotalHovered && isMultilingual && byLanguage.isNotEmpty()) {
-                        Popup(
-                            alignment = Alignment.BottomStart,
-                            offset = IntOffset(0, -4),
-                            properties = PopupProperties(focusable = false)
-                        ) {
-                            LanguageBreakdownTooltip(
-                                breakdown = byLanguage,
-                                total = results.values.sum()
-                            )
-                        }
-                    }
-                }
-                if (onArchive != null) {
-                    TextButton(
-                        onClick = onArchive,
-                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                    ) {
-                        Icon(
-                            imageVector = IconArchive,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(Res.string.archive),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-        }
-    }
 }

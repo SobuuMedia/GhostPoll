@@ -4,6 +4,7 @@ import com.sobuu.ghostpoll.db.PollTranslations
 import com.sobuu.ghostpoll.db.Polls
 import com.sobuu.ghostpoll.db.Responses
 import kotlinx.serialization.json.Json
+import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -169,7 +170,7 @@ object PollRepo {
     fun deletePoll(pollId: String): Boolean = transaction {
         val exists = Polls.selectAll().where { Polls.id eq pollId }.count() > 0L
         if (exists) {
-            exec("DELETE FROM polls WHERE id = '$pollId'")
+            Polls.deleteWhere { Polls.id eq pollId }
         }
         exists
     }

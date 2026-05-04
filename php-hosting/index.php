@@ -36,19 +36,21 @@ header('X-Frame-Options: DENY');
 header('X-XSS-Protection: 1; mode=block');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Cache-Control: no-store');
+header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';");
 
 // CORS
-// WARNING: when ALLOWED_ORIGIN is null the API reflects any Origin back,
-// effectively allowing all origins. This is intentional for local development
-// only — set ALLOWED_ORIGIN in config.php before any public deployment.
+// Set ALLOWED_ORIGIN in config.php. If unset, only localhost origins are
+// allowed for development. Requests from other origins are denied.
 $origin = ALLOWED_ORIGIN;
 if ($origin !== null) {
     header("Access-Control-Allow-Origin: $origin");
     header('Vary: Origin');
 } else {
-    $requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '*';
-    header("Access-Control-Allow-Origin: $requestOrigin");
-    header('Vary: Origin');
+    $requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if ($requestOrigin !== '' && preg_match('#^https?://localhost(:\d+)?$#', $requestOrigin)) {
+        header("Access-Control-Allow-Origin: $requestOrigin");
+        header('Vary: Origin');
+    }
 }
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
 header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
@@ -100,16 +102,12 @@ function secure_token(): string {
     return bin2hex(random_bytes(32)); // 64 hex chars, 256 bits of entropy
 }
 
-/** Non-secret UUID v4 for poll IDs (does not need to be cryptographically secure). */
+/** UUID v4 for poll IDs. */
 function uuid(): string {
-    return sprintf(
-        '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-        mt_rand(0, 0xffff), mt_rand(0, 0xffff),
-        mt_rand(0, 0xffff),
-        mt_rand(0, 0x0fff) | 0x4000,
-        mt_rand(0, 0x3fff) | 0x8000,
-        mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
-    );
+    $data = random_bytes(16);
+    $data[6] = chr(ord($data[6]) & 0x0f | 0x40);
+    $data[8] = chr(ord($data[8]) & 0x3f | 0x80);
+    return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
 }
 
 const MAX_BODY_BYTES = 65536; // 64 KB — plenty for any valid poll payload
@@ -123,6 +121,29 @@ function body(): array {
     $decoded = json_decode($raw, true);
     if (!is_array($decoded)) error_out(400, 'Invalid JSON body');
     return $decoded;
+}
+
+/**
+ * Generic per-IP rate limiter using the database.
+ *
+ * @param string $ip      Client IP address.
+ * @param string $action  Action identifier (e.g. 'login', 'response').
+ * @param int    $limit   Max allowed attempts within the window.
+ * @param int    $windowMs Window size in milliseconds.
+ */
+function rate_limit_check(string $ip, string $action, int $limit, int $windowMs): void {
+    $db = get_db();
+    $windowStart = now_ms() - $windowMs;
+    $db->prepare('DELETE FROM rate_limits WHERE attempted_at < ?')->execute([$windowStart]);
+    $countStmt = $db->prepare('SELECT COUNT(*) FROM rate_limits WHERE ip = ? AND action = ? AND attempted_at >= ?');
+    $countStmt->execute([$ip, $action, $windowStart]);
+    if ((int) $countStmt->fetchColumn() >= $limit) {
+        http_response_code(429);
+        header('Retry-After: ' . (int) ceil($windowMs / 1000));
+        echo json_encode(['error' => 'Too many requests. Try again later.']);
+        exit;
+    }
+    $db->prepare('INSERT INTO rate_limits (ip, action, attempted_at) VALUES (?, ?, ?)')->execute([$ip, $action, now_ms()]);
 }
 
 // ---------------------------------------------------------------------------
@@ -369,21 +390,9 @@ if ($method === 'GET' && $path === '/health') {
 
 // ---- POST /auth/login ----
 if ($method === 'POST' && $path === '/auth/login') {
-    // Rate limit: max 10 attempts per IP per minute (mirrors Ktor backend).
+    // Rate limit: max 10 login attempts per IP per minute (mirrors Ktor backend).
     $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-    $db = get_db();
-
-    $windowStart = now_ms() - 60_000;
-    $db->prepare('DELETE FROM login_attempts WHERE attempted_at < ?')->execute([$windowStart]);
-    $countStmt = $db->prepare('SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND attempted_at >= ?');
-    $countStmt->execute([$ip, $windowStart]);
-    if ((int) $countStmt->fetchColumn() >= 10) {
-        http_response_code(429);
-        header('Retry-After: 60');
-        echo json_encode(['error' => 'Too many login attempts. Try again in a minute.']);
-        exit;
-    }
-    $db->prepare('INSERT INTO login_attempts (ip, attempted_at) VALUES (?, ?)')->execute([$ip, now_ms()]);
+    rate_limit_check($ip, 'login', 10, 60_000);
 
     $req      = body();
     $username = trim($req['username'] ?? '');
@@ -421,6 +430,8 @@ if ($method === 'GET' && $path === '/polls') {
 // ---- POST /polls/{id}/responses ----
 if ($method === 'POST' && isset($matches[1]) && $matches[1] !== '' && str_ends_with($matches[1], '/responses')) {
     require_api_key();
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    rate_limit_check($ip, 'response', 30, 60_000);
     $pollId = $matches[2];
     $req    = body();
     $err    = validate_poll_response($req);
@@ -556,8 +567,8 @@ if ($method === 'POST' && $path === '/admin/users') {
     if ($username === '' || mb_strlen($username) > 64) {
         error_out(400, 'Username must be 1-64 characters');
     }
-    if ($password === '' || mb_strlen($password) < 4) {
-        error_out(400, 'Password must be at least 4 characters');
+    if ($password === '' || mb_strlen($password) < 8) {
+        error_out(400, 'Password must be at least 8 characters');
     }
     if (!in_array($role, VALID_ROLES, true)) {
         error_out(400, 'Role must be one of: admin, editor, viewer');

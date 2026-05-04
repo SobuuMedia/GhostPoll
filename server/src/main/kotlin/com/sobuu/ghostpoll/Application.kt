@@ -8,6 +8,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
@@ -136,6 +137,12 @@ private val sessions = mutableListOf<Session>()
 /** Session time-to-live: 8 hours. */
 private const val TOKEN_TTL_MS = 8L * 60 * 60 * 1_000
 
+/** Max request body size in bytes (64 KB). */
+private const val MAX_BODY_BYTES = 65536L
+
+/** Thrown when the request body exceeds [MAX_BODY_BYTES]. */
+private class PayloadTooLargeException : Exception("Request body too large")
+
 /** Languages accepted by the API. */
 val ALLOWED_LANGUAGES = setOf("en", "es", "fr", "de", "pt", "it", "zh", "ja", "ko", "ar")
 
@@ -213,7 +220,8 @@ fun main() {
         kotlin.system.exitProcess(1)
     }
 
-    embeddedServer(Netty, port = 9000, host = "0.0.0.0") {
+    val port = System.getenv("PORT")?.toIntOrNull() ?: SERVER_PORT
+    embeddedServer(Netty, port = port, host = "0.0.0.0") {
         configureServer()
     }.start(wait = true)
 }
@@ -239,6 +247,10 @@ fun Application.configureServer() {
         header("X-XSS-Protection", "1; mode=block")
         header("Referrer-Policy", "strict-origin-when-cross-origin")
         header("Cache-Control", "no-store")
+        header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+        )
     }
 
     // --- CORS — restrict to a specific origin in production via ALLOWED_ORIGIN env var ---
@@ -247,7 +259,8 @@ fun Application.configureServer() {
         if (allowedOrigin != null) {
             allowHost(allowedOrigin, schemes = listOf("https"))
         } else {
-            anyHost() // Development fallback
+            // Development-only: allow localhost origins
+            allowHost("localhost", schemes = listOf("http", "https"))
         }
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)
@@ -257,8 +270,21 @@ fun Application.configureServer() {
         allowMethod(HttpMethod.Delete)
     }
 
+    // --- Request body size limit (64 KB) ---
+    install(createApplicationPlugin(name = "RequestSizeLimit") {
+        onCall { call ->
+            val length = call.request.contentLength() ?: return@onCall
+            if (length > MAX_BODY_BYTES) {
+                throw PayloadTooLargeException()
+            }
+        }
+    })
+
     // --- Structured error responses for unhandled exceptions ---
     install(StatusPages) {
+        exception<PayloadTooLargeException> { call, cause ->
+            call.respond(HttpStatusCode.PayloadTooLarge, ErrorResponse("Request body too large"))
+        }
         exception<Throwable> { call, cause ->
             call.application.environment.log.error("Unhandled exception", cause)
             call.respond(HttpStatusCode.InternalServerError, ErrorResponse("Internal server error"))
@@ -381,7 +407,11 @@ fun Application.configureServer() {
                 call.respond(HttpStatusCode.BadRequest, ErrorResponse(msg))
                 return@post
             }
-            call.respond(PollRepo.create(request))
+            val poll = PollRepo.create(request)
+            getSession(token)?.let { session ->
+                call.application.environment.log.info("AUDIT: ${session.username} created poll ${poll.id}")
+            }
+            call.respond(poll)
         }
 
         get("/admin/polls/{id}/results") {
@@ -410,6 +440,9 @@ fun Application.configureServer() {
                 call.respond(HttpStatusCode.NotFound, ErrorResponse("Poll not found"))
                 return@delete
             }
+            getSession(token)?.let { session ->
+                call.application.environment.log.info("AUDIT: ${session.username} deleted poll $pollId")
+            }
             call.respond(mapOf("status" to "ok"))
         }
 
@@ -435,6 +468,9 @@ fun Application.configureServer() {
                     it[createdAt] = System.currentTimeMillis()
                 }
             }
+            getSession(token)?.let { session ->
+                call.application.environment.log.info("AUDIT: ${session.username} rotated API key")
+            }
             call.respond(ApiKeyResponse(newKey))
         }
 
@@ -457,10 +493,10 @@ fun Application.configureServer() {
                 )
                 return@post
             }
-            if (body.password.isBlank() || body.password.length < 4) {
+            if (body.password.isBlank() || body.password.length < 8) {
                 call.respond(
                     HttpStatusCode.BadRequest,
-                    ErrorResponse("Password must be at least 4 characters")
+                    ErrorResponse("Password must be at least 8 characters")
                 )
                 return@post
             }
@@ -475,7 +511,11 @@ fun Application.configureServer() {
                 call.respond(HttpStatusCode.Conflict, ErrorResponse("User already exists"))
                 return@post
             }
-            call.respond(UserRepo.create(body))
+            val user = UserRepo.create(body)
+            getSession(token)?.let { session ->
+                call.application.environment.log.info("AUDIT: ${session.username} created user ${body.username} with role ${body.role}")
+            }
+            call.respond(user)
         }
 
         delete("/admin/users/{username}") {
@@ -512,6 +552,7 @@ fun Application.configureServer() {
             }
 
             UserRepo.delete(targetUser)
+            call.application.environment.log.info("AUDIT: ${session.username} deleted user $targetUser")
             call.respond(mapOf("status" to "ok"))
         }
     }

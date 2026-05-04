@@ -16,6 +16,51 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=Noto+Sans+Arabic:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&display=swap"
           rel="stylesheet">
     <script>
+        (function() {
+            var savedLocale = window.localStorage.getItem('locale');
+            if (!savedLocale) return;
+
+            // Compose reads navigator.languages (array) for Locale.current
+            // and navigator.language (string) for getSystemEnvironment().
+            // We try to override both so stringResource() resolves correctly.
+            try {
+                var descriptor = Object.getOwnPropertyDescriptor(navigator, 'languages');
+                if (!descriptor || descriptor.configurable) {
+                    Object.defineProperty(navigator, 'languages', {
+                        get: function() { return [savedLocale]; },
+                        configurable: true
+                    });
+                    console.log('[GhostPoll] Overrode navigator.languages ->', savedLocale);
+                }
+            } catch (e) {
+                console.warn('[GhostPoll] Could not override navigator.languages:', e);
+            }
+
+            try {
+                var d2 = Object.getOwnPropertyDescriptor(navigator, 'language');
+                if (!d2 || d2.configurable) {
+                    Object.defineProperty(navigator, 'language', {
+                        get: function() { return savedLocale; },
+                        configurable: true
+                    });
+                    console.log('[GhostPoll] Overrode navigator.language ->', savedLocale);
+                }
+            } catch (e) {
+                console.warn('[GhostPoll] Could not override navigator.language:', e);
+            }
+
+            try {
+                var OriginalIntlLocale = Intl.Locale;
+                Intl.Locale = function(locale) {
+                    return new OriginalIntlLocale(savedLocale);
+                };
+                console.log('[GhostPoll] Overrode Intl.Locale ->', savedLocale);
+            } catch (e) {
+                console.warn('[GhostPoll] Could not override Intl.Locale:', e);
+            }
+        })();
+    </script>
+    <script>
         // Force every declared @font-face into the browser font cache, then start the app.
         // Skiko reads document.fonts when resolving glyph fallbacks; if fonts haven't been
         // downloaded yet, unknown-script characters render as squares (tofu).

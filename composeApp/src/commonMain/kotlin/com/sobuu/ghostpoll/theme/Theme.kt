@@ -7,30 +7,35 @@ import androidx.compose.runtime.Composable
 import com.sobuu.ghostpoll.ThemeConfig
 
 val LightColorScheme = lightColorScheme(
-    primary = Cerulean,
-    onPrimary = GhostWhite,
+    primary = TealPrimary,
+    onPrimary = TealOnPrimary,
     secondary = LightBlue,
-    onSecondary = GhostWhite,
-    tertiary = RichBlack,
-    error = Bittersweet,
-    onError = GhostWhite,
-    background = GhostWhite,
+    onSecondary = TealOnPrimary,
+    tertiary = TextPrimary,
+    error = DangerRed,
+    onError = TealOnPrimary,
+    background = GrayBackground,
+    onBackground = TextPrimary,
+    surface = WhiteSurface,
+    onSurface = TextPrimary,
+    surfaceVariant = GrayTrack,
+    onSurfaceVariant = TextSecondary,
 )
 
 val DarkColorScheme = darkColorScheme(
-    primary = CeruleanLight,
-    onPrimary = RichBlack,
-    secondary = LightBlue,
-    onSecondary = RichBlack,
-    tertiary = GhostWhite,
-    error = Bittersweet,
-    onError = GhostWhite,
-    background = RichBlack,
-    onBackground = GhostWhite,
+    primary = TealPrimaryLight,
+    onPrimary = SidebarBackground,
+    secondary = DarkSurfaceVariant,
+    onSecondary = TextPrimaryDark,
+    tertiary = TextPrimaryDark,
+    error = DangerRedDark,
+    onError = TealOnPrimary,
+    background = DarkBackground,
+    onBackground = TextPrimaryDark,
     surface = DarkSurface,
-    onSurface = GhostWhite,
+    onSurface = TextPrimaryDark,
     surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = GhostWhite,
+    onSurfaceVariant = TextSecondaryDark,
 )
 
 @Composable
