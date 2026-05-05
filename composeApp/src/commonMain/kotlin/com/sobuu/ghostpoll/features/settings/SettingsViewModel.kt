@@ -20,6 +20,8 @@ sealed class ApiKeyError {
 
 private const val KEY_DARK_MODE = "dark_mode"
 private const val KEY_LOCALE = "locale"
+private const val KEY_DEFAULT_DURATION = "default_duration"
+private const val KEY_DEFAULT_POLL_TYPE = "default_poll_type"
 
 class SettingsViewModel : ViewModel() {
     var locale by mutableStateOf(loadStringPreference(KEY_LOCALE, "en"))
@@ -27,6 +29,16 @@ class SettingsViewModel : ViewModel() {
 
     val isSimulationEnabled get() = com.sobuu.ghostpoll.SimulationConfig.isEnabled
     val isDarkMode get() = ThemeConfig.isDarkMode
+
+    var defaultDuration by mutableStateOf(
+        loadStringPreference(
+            KEY_DEFAULT_DURATION,
+            "24"
+        ).toIntOrNull() ?: 24
+    )
+        private set
+    var defaultPollType by mutableStateOf(loadStringPreference(KEY_DEFAULT_POLL_TYPE, "multiple"))
+        private set
 
     var apiKey by mutableStateOf<String?>(null)
         private set
@@ -56,6 +68,16 @@ class SettingsViewModel : ViewModel() {
             return
         }
         com.sobuu.ghostpoll.SimulationConfig.isEnabled = enabled
+    }
+
+    fun setDefaultDuration(hours: Int) {
+        defaultDuration = hours
+        saveStringPreference(KEY_DEFAULT_DURATION, hours.toString())
+    }
+
+    fun setDefaultPollType(type: String) {
+        defaultPollType = type
+        saveStringPreference(KEY_DEFAULT_POLL_TYPE, type)
     }
 
     fun loadApiKey() {

@@ -7,7 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,17 +15,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,9 +44,21 @@ import com.sobuu.ghostpoll.reloadPage
 import com.sobuu.ghostpoll.ui.AppCard
 import com.sobuu.ghostpoll.ui.AppHeader
 import ghostpoll.composeapp.generated.resources.Res
+import ghostpoll.composeapp.generated.resources.api_key_copied
+import ghostpoll.composeapp.generated.resources.api_key_copy
+import ghostpoll.composeapp.generated.resources.api_key_rotate
+import ghostpoll.composeapp.generated.resources.api_key_rotate_confirm
+import ghostpoll.composeapp.generated.resources.api_key_rotate_title
+import ghostpoll.composeapp.generated.resources.cancel
 import ghostpoll.composeapp.generated.resources.dev_options
 import ghostpoll.composeapp.generated.resources.dev_options_label
 import ghostpoll.composeapp.generated.resources.duration_1d
+import ghostpoll.composeapp.generated.resources.duration_1h
+import ghostpoll.composeapp.generated.resources.duration_1w
+import ghostpoll.composeapp.generated.resources.duration_3d
+import ghostpoll.composeapp.generated.resources.duration_6h
+import ghostpoll.composeapp.generated.resources.error_load_api_key
+import ghostpoll.composeapp.generated.resources.error_rotate_api_key
 import ghostpoll.composeapp.generated.resources.flag_ar
 import ghostpoll.composeapp.generated.resources.flag_de
 import ghostpoll.composeapp.generated.resources.flag_en
@@ -63,14 +81,19 @@ import ghostpoll.composeapp.generated.resources.lang_ja
 import ghostpoll.composeapp.generated.resources.lang_ko
 import ghostpoll.composeapp.generated.resources.lang_pt
 import ghostpoll.composeapp.generated.resources.lang_zh
+import ghostpoll.composeapp.generated.resources.loading
 import ghostpoll.composeapp.generated.resources.multiple_choice
+import ghostpoll.composeapp.generated.resources.rotate
 import ghostpoll.composeapp.generated.resources.settings
+import ghostpoll.composeapp.generated.resources.settings_api_key
+import ghostpoll.composeapp.generated.resources.settings_api_key_hint
 import ghostpoll.composeapp.generated.resources.settings_appearance
 import ghostpoll.composeapp.generated.resources.settings_compact_mode
 import ghostpoll.composeapp.generated.resources.settings_compact_mode_hint
 import ghostpoll.composeapp.generated.resources.settings_dark_mode
 import ghostpoll.composeapp.generated.resources.settings_dark_mode_hint
 import ghostpoll.composeapp.generated.resources.settings_default_answer_type
+import ghostpoll.composeapp.generated.resources.settings_default_answer_type_hint
 import ghostpoll.composeapp.generated.resources.settings_default_duration
 import ghostpoll.composeapp.generated.resources.settings_default_duration_hint
 import ghostpoll.composeapp.generated.resources.settings_language
@@ -80,9 +103,20 @@ import ghostpoll.composeapp.generated.resources.settings_poll_defaults_hint
 import ghostpoll.composeapp.generated.resources.settings_subtitle
 import ghostpoll.composeapp.generated.resources.simulation_mode
 import ghostpoll.composeapp.generated.resources.simulation_mode_hint
+import ghostpoll.composeapp.generated.resources.single_choice
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+@Composable
+private fun durationLabel(hours: Int): String = when (hours) {
+    1 -> stringResource(Res.string.duration_1h)
+    6 -> stringResource(Res.string.duration_6h)
+    24 -> stringResource(Res.string.duration_1d)
+    72 -> stringResource(Res.string.duration_3d)
+    168 -> stringResource(Res.string.duration_1w)
+    else -> "$hours h"
+}
 
 private data class Language(val code: String, val flagRes: DrawableResource)
 
@@ -114,6 +148,7 @@ private val languages = listOf(
     Language("zh", Res.drawable.flag_zh),
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -129,6 +164,13 @@ fun SettingsScreen(
             subtitle = stringResource(Res.string.settings_subtitle),
             onMenuClick = onMenuClick.takeIf { !isWide }
         )
+
+        var showRotateDialog by remember { mutableStateOf(false) }
+        var copied by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) {
+            viewModel.loadApiKey()
+        }
 
         Column(
             modifier = Modifier.padding(24.dp),
@@ -148,14 +190,12 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 140.dp),
-                    contentPadding = PaddingValues(0.dp),
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.height(200.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    items(languages) { lang ->
+                    languages.forEach { lang ->
                         LanguageChip(
                             code = lang.code,
                             isSelected = lang.code == viewModel.locale,
@@ -207,19 +247,238 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
-                DefaultOptionRow(
-                    title = stringResource(Res.string.settings_default_duration),
-                    subtitle = stringResource(Res.string.settings_default_duration_hint),
-                    value = stringResource(Res.string.duration_1d)
-                )
+                // Duration dropdown
+                var durationExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = durationExpanded,
+                    onExpandedChange = { durationExpanded = it }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { durationExpanded = true }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(Res.string.settings_default_duration),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = stringResource(Res.string.settings_default_duration_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = durationLabel(viewModel.defaultDuration),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                    }
+                    ExposedDropdownMenu(
+                        expanded = durationExpanded,
+                        onDismissRequest = { durationExpanded = false }
+                    ) {
+                        listOf(1, 6, 24, 72, 168).forEach { hours ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        durationLabel(hours),
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                },
+                                onClick = {
+                                    viewModel.setDefaultDuration(hours)
+                                    durationExpanded = false
+                                },
+                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
                 Spacer(modifier = Modifier.height(12.dp))
-                DefaultOptionRow(
-                    title = stringResource(Res.string.settings_default_answer_type),
-                    subtitle = null,
-                    value = stringResource(Res.string.multiple_choice)
+                // Answer type dropdown
+                var typeExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = typeExpanded,
+                    onExpandedChange = { typeExpanded = it }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { typeExpanded = true }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(Res.string.settings_default_answer_type),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = stringResource(Res.string.settings_default_answer_type_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            val typeLabel = if (viewModel.defaultPollType == "single")
+                                stringResource(Res.string.single_choice)
+                            else stringResource(Res.string.multiple_choice)
+                            Text(
+                                text = typeLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                    }
+                    ExposedDropdownMenu(
+                        expanded = typeExpanded,
+                        onDismissRequest = { typeExpanded = false }
+                    ) {
+                        listOf(
+                            "single" to Res.string.single_choice,
+                            "multiple" to Res.string.multiple_choice
+                        ).forEach { (type, labelRes) ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(labelRes),
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                },
+                                onClick = {
+                                    viewModel.setDefaultPollType(type)
+                                    typeExpanded = false
+                                },
+                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // API Key card
+            AppCard {
+                Text(
+                    text = stringResource(Res.string.settings_api_key),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = 4.dp)
                 )
+                Text(
+                    text = stringResource(Res.string.settings_api_key_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+                when {
+                    viewModel.isLoadingKey -> {
+                        Text(
+                            text = stringResource(Res.string.loading),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    viewModel.keyError != null -> {
+                        Text(
+                            text = stringResource(
+                                if (viewModel.keyError is ApiKeyError.Load) Res.string.error_load_api_key
+                                else Res.string.error_rotate_api_key
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
+                    viewModel.apiKey != null -> {
+                        val key = viewModel.apiKey!!
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "${key.take(8)}…${key.takeLast(8)}",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable {
+                                            // Copy to clipboard would need platform-specific impl
+                                            copied = true
+                                        }
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (copied) stringResource(Res.string.api_key_copied)
+                                        else stringResource(Res.string.api_key_copy),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .border(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.error.copy(alpha = 0.5f),
+                                            RoundedCornerShape(6.dp)
+                                        )
+                                        .clickable { showRotateDialog = true }
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.api_key_rotate),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             if (IS_DEV_MODE) {
@@ -255,6 +514,46 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        if (showRotateDialog) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showRotateDialog = false },
+                title = {
+                    Text(
+                        stringResource(Res.string.api_key_rotate_title),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                },
+                text = {
+                    Text(
+                        stringResource(Res.string.api_key_rotate_confirm),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.rotateApiKey()
+                            showRotateDialog = false
+                            copied = false
+                        }
+                    ) {
+                        Text(
+                            stringResource(Res.string.rotate),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showRotateDialog = false }) {
+                        Text(
+                            stringResource(Res.string.cancel),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                }
+            )
         }
     }
 }

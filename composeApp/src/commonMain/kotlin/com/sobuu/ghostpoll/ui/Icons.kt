@@ -71,24 +71,6 @@ val IconArchive: ImageVector by lazy {
     )
 }
 
-val IconPeople: ImageVector by lazy {
-    buildIcon(
-        name = "People",
-        pathData = "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3z" +
-                "m-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3z" +
-                "m0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z" +
-                "m8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"
-    )
-}
-
-val IconClose: ImageVector by lazy {
-    buildIcon(
-        name = "Close",
-        pathData = "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41" +
-                " 17.59 19 19 17.59 13.41 12z"
-    )
-}
-
 val IconDashboard: ImageVector by lazy {
     buildIcon(
         name = "Dashboard",
@@ -99,9 +81,8 @@ val IconDashboard: ImageVector by lazy {
 val IconUsers: ImageVector by lazy {
     buildIcon(
         name = "Users",
-        pathData = "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3z" +
-                "m-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3z" +
-                "m0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"
+        pathData = "M8 8c1.66 0 3-1.34 3-3S9.66 2 8 2 5 3.34 5 5s1.34 3 3 3zm0 1.5c-2 0-6 1-6 3V13h12v-2.5c0-2-4-3.5-6-3.5z" +
+                "M16 8c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm0 1.5c-2 0-6 1-6 3V13h12v-2.5c0-2-4-3.5-6-3.5z"
     )
 }
 
@@ -165,52 +146,3 @@ private fun buildIcon(name: String, pathData: String): ImageVector =
         pathData = PathParser().parsePathString(pathData).toNodes(),
         fill = SolidColor(Color.Black)
     ).build()
-
-/**
- * GhostPoll favicon recreated as an ImageVector.
- *
- * Colors from the original SVG:
- * - Background: #0E1F2F (dark navy)
- * - Solid bars: #247BA0 (cerulean)
- * - Ghost bar stroke: #F6F8FF (ghost white)
- */
-val FaviconIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "Favicon",
-        defaultWidth = 32.dp,
-        defaultHeight = 32.dp,
-        viewportWidth = 32f,
-        viewportHeight = 32f
-    )
-        // Background rounded rect (rx=6)
-        .addPath(
-            pathData = PathParser().parsePathString(
-                "M6,0 L26,0 C29.31,0 32,2.69 32,6 L32,26 C32,29.31 29.31,32 26,32 L6,32 C2.69,32 0,29.31 0,26 L0,6 C0,2.69 2.69,0 6,0 Z"
-            ).toNodes(),
-            fill = SolidColor(Color(0xFF0E1F2F))
-        )
-        // Solid bar 1 (x=4, y=5, w=18, h=6, rx=2)
-        .addPath(
-            pathData = PathParser().parsePathString(
-                "M6,5 L20,5 C21.1,5 22,5.9 22,7 L22,9 C22,10.1 21.1,11 20,11 L6,11 C4.9,11 4,10.1 4,9 L4,7 C4,5.9 4.9,5 6,5 Z"
-            ).toNodes(),
-            fill = SolidColor(Color(0xFF247BA0))
-        )
-        // Ghost bar (x=4, y=13, w=24, h=6, rx=2) — solid stroke approximation
-        .addPath(
-            pathData = PathParser().parsePathString(
-                "M6,13 L26,13 C27.1,13 28,13.9 28,15 L28,17 C28,18.1 27.1,19 26,19 L6,19 C4.9,19 4,18.1 4,17 L4,15 C4,13.9 4.9,13 6,13 Z"
-            ).toNodes(),
-            fill = SolidColor(Color.Transparent),
-            stroke = SolidColor(Color(0xFFF6F8FF)),
-            strokeLineWidth = 1.5f
-        )
-        // Solid bar 2 (x=4, y=21, w=12, h=6, rx=2)
-        .addPath(
-            pathData = PathParser().parsePathString(
-                "M6,21 L14,21 C15.1,21 16,21.9 16,23 L16,25 C16,26.1 15.1,27 14,27 L6,27 C4.9,27 4,26.1 4,25 L4,23 C4,21.9 4.9,21 6,21 Z"
-            ).toNodes(),
-            fill = SolidColor(Color(0xFF247BA0))
-        )
-        .build()
-}

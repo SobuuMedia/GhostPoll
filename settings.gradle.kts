@@ -33,7 +33,9 @@ plugins {
 }
 
 include(":composeApp")
+include(":androidApp")
 include(":server")
 include(":shared")
 include(":sdk")
 include(":sample")
+include(":sampleAndroidApp")

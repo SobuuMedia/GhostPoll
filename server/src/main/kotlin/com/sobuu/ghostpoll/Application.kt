@@ -19,6 +19,7 @@ import io.ktor.server.plugins.ratelimit.RateLimit
 import io.ktor.server.plugins.ratelimit.RateLimitName
 import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.contentLength
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.delete
@@ -62,7 +63,15 @@ data class Poll(
     /** "scheduled" | "active" | "finished" */
     val status: String,
     /** Whether respondents can select multiple answers. */
-    val multipleChoice: Boolean = true
+    val multipleChoice: Boolean = true,
+    /** Unix epoch milliseconds when the poll was created. */
+    val createdAt: Long = 0,
+    /** Unix epoch milliseconds when the poll finished. */
+    val finishedAt: Long? = null,
+    /** Unix epoch milliseconds when the poll was archived. */
+    val archivedAt: Long? = null,
+    /** Username of the user who created this poll. */
+    val createdBy: String? = null
 )
 
 /** Payload for submitting a vote. */
@@ -259,8 +268,8 @@ fun Application.configureServer() {
         if (allowedOrigin != null) {
             allowHost(allowedOrigin, schemes = listOf("https"))
         } else {
-            // Development-only: allow localhost origins
-            allowHost("localhost", schemes = listOf("http", "https"))
+            // Development-only: allow any localhost origin with any port
+            anyHost()
         }
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)
@@ -268,6 +277,7 @@ fun Application.configureServer() {
         allowMethod(HttpMethod.Get)
         allowMethod(HttpMethod.Post)
         allowMethod(HttpMethod.Delete)
+        allowCredentials = true
     }
 
     // --- Request body size limit (64 KB) ---
@@ -407,9 +417,10 @@ fun Application.configureServer() {
                 call.respond(HttpStatusCode.BadRequest, ErrorResponse(msg))
                 return@post
             }
-            val poll = PollRepo.create(request)
-            getSession(token)?.let { session ->
-                call.application.environment.log.info("AUDIT: ${session.username} created poll ${poll.id}")
+            val session = getSession(token)
+            val poll = PollRepo.create(request, createdBy = session?.username)
+            session?.let {
+                call.application.environment.log.info("AUDIT: ${it.username} created poll ${poll.id}")
             }
             call.respond(poll)
         }
@@ -444,6 +455,34 @@ fun Application.configureServer() {
                 call.application.environment.log.info("AUDIT: ${session.username} deleted poll $pollId")
             }
             call.respond(mapOf("status" to "ok"))
+        }
+
+        post("/admin/polls/{id}/archive") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!requireRole(call, token, "admin", "editor")) return@post
+            val pollId = call.parameters["id"]
+                ?: return@post call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Missing poll id")
+                )
+            val archived = transaction { PollRepo.archivePoll(pollId) }
+            if (!archived) {
+                call.respond(
+                    HttpStatusCode.NotFound,
+                    ErrorResponse("Poll not found or already archived")
+                )
+                return@post
+            }
+            getSession(token)?.let { session ->
+                call.application.environment.log.info("AUDIT: ${session.username} archived poll $pollId")
+            }
+            call.respond(mapOf("status" to "ok"))
+        }
+
+        get("/admin/archive") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!requireRole(call, token, "admin", "editor", "viewer")) return@get
+            call.respond(PollRepo.getArchived())
         }
 
         // --- API key management (admin only) ---

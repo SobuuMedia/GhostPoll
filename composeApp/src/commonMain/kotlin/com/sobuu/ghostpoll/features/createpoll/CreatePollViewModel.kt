@@ -8,12 +8,18 @@ import androidx.lifecycle.viewModelScope
 import com.sobuu.ghostpoll.CreatePollRequest
 import com.sobuu.ghostpoll.PollClient
 import com.sobuu.ghostpoll.PollTranslation
+import com.sobuu.ghostpoll.loadStringPreference
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 class CreatePollViewModel : ViewModel() {
 
-    var state by mutableStateOf(CreatePollState())
+    var state by mutableStateOf(
+        CreatePollState(
+            duration = loadStringPreference("default_duration", "24").toIntOrNull() ?: 24,
+            pollType = loadStringPreference("default_poll_type", "multiple")
+        )
+    )
 
     val supportedLanguages =
         listOf("en", "es", "fr", "de", "pt", "it", "zh", "ja", "ko", "ar", "hi")

@@ -25,7 +25,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import com.sobuu.ghostpoll.ui.AppCard
 import com.sobuu.ghostpoll.ui.AppHeader
 import com.sobuu.ghostpoll.ui.IconAdd
-import com.sobuu.ghostpoll.ui.IconEye
 import com.sobuu.ghostpoll.ui.IconGlobe
 import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.add_language
@@ -95,20 +93,29 @@ import ghostpoll.composeapp.generated.resources.languages_section
 import ghostpoll.composeapp.generated.resources.multiple_choice
 import ghostpoll.composeapp.generated.resources.multiple_choice_hint
 import ghostpoll.composeapp.generated.resources.option_placeholder
+import ghostpoll.composeapp.generated.resources.picker_activation_date_time
+import ghostpoll.composeapp.generated.resources.picker_day
+import ghostpoll.composeapp.generated.resources.picker_hour
+import ghostpoll.composeapp.generated.resources.picker_minute
+import ghostpoll.composeapp.generated.resources.picker_month
+import ghostpoll.composeapp.generated.resources.picker_year
 import ghostpoll.composeapp.generated.resources.poll_duration
 import ghostpoll.composeapp.generated.resources.poll_duration_hint
-import ghostpoll.composeapp.generated.resources.preview
 import ghostpoll.composeapp.generated.resources.publish_now
 import ghostpoll.composeapp.generated.resources.publish_section
 import ghostpoll.composeapp.generated.resources.question_label
-import ghostpoll.composeapp.generated.resources.release
-import ghostpoll.composeapp.generated.resources.save_draft
+import ghostpoll.composeapp.generated.resources.schedule
 import ghostpoll.composeapp.generated.resources.single_choice
 import ghostpoll.composeapp.generated.resources.single_choice_hint
 import ghostpoll.composeapp.generated.resources.title_placeholder
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 private fun languageFlag(lang: String): DrawableResource = when (lang) {
     "es" -> Res.drawable.flag_es
@@ -163,6 +170,7 @@ fun CreatePollScreen(
     }
 
     var activeTab by remember { mutableStateOf(0) }
+    var showScheduleDialog by remember { mutableStateOf(false) }
 
     val fieldShape = RoundedCornerShape(10.dp)
     val fieldColors = TextFieldDefaults.colors(
@@ -186,39 +194,9 @@ fun CreatePollScreen(
             title = stringResource(Res.string.create_poll_title),
             subtitle = stringResource(Res.string.create_poll_subtitle),
             onMenuClick = onMenuClick.takeIf { !isWide }
-        ) {
-            TextButton(onClick = onBack) {
-                Text(
-                    stringResource(Res.string.cancel),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
-            OutlinedButton(
-                onClick = { },
-                shape = RoundedCornerShape(8.dp),
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                )
-            ) {
-                Text(
-                    stringResource(Res.string.save_draft),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
-            Button(
-                onClick = viewModel::release,
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                enabled = !viewModel.state.isLoading
-            ) {
-                Icon(IconGlobe, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(if (viewModel.state.isLoading) "..." else stringResource(Res.string.release))
-            }
-        }
+        )
 
-        Row(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -297,7 +275,12 @@ fun CreatePollScreen(
                             shape = fieldShape,
                             colors = fieldColors,
                             singleLine = true,
-                            placeholder = { Text(stringResource(Res.string.title_placeholder)) }
+                            placeholder = {
+                                Text(
+                                    stringResource(Res.string.title_placeholder),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                )
+                            }
                         )
 
                         Spacer(modifier = Modifier.height(20.dp))
@@ -346,6 +329,9 @@ fun CreatePollScreen(
                                             stringResource(
                                                 Res.string.option_placeholder,
                                                 optIndex + 1
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                                alpha = 0.5f
                                             )
                                         )
                                     }
@@ -399,7 +385,11 @@ fun CreatePollScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                                Text(
+                                    text = if (expanded) "▲" else "▼",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
                             }
                             ExposedDropdownMenu(
                                 expanded = expanded,
@@ -419,7 +409,10 @@ fun CreatePollScreen(
                                                         height = 14.dp
                                                     ).clip(RoundedCornerShape(2.dp))
                                                 )
-                                                Text(languageName(lang))
+                                                Text(
+                                                    languageName(lang),
+                                                    color = MaterialTheme.colorScheme.onBackground
+                                                )
                                             }
                                         },
                                         modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
@@ -437,6 +430,7 @@ fun CreatePollScreen(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    // Duration dropdown
                     AppCard(modifier = Modifier.weight(1f)) {
                         Column {
                             Text(
@@ -445,21 +439,51 @@ fun CreatePollScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .border(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            var durationExpanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(
+                                expanded = durationExpanded,
+                                onExpandedChange = { durationExpanded = it }
                             ) {
-                                Text(
-                                    text = durationLabel(viewModel.state.duration),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .border(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .clickable { durationExpanded = true }
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable)
+                                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                                ) {
+                                    Text(
+                                        text = durationLabel(viewModel.state.duration),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                                ExposedDropdownMenu(
+                                    expanded = durationExpanded,
+                                    onDismissRequest = { durationExpanded = false }
+                                ) {
+                                    viewModel.durationOptions.forEach { hours ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    durationLabel(hours),
+                                                    color = MaterialTheme.colorScheme.onBackground
+                                                )
+                                            },
+                                            onClick = {
+                                                viewModel.onDurationChanged(hours)
+                                                durationExpanded = false
+                                            },
+                                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                                        )
+                                    }
+                                }
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -469,6 +493,7 @@ fun CreatePollScreen(
                             )
                         }
                     }
+                    // Answer type dropdown
                     AppCard(modifier = Modifier.weight(1f)) {
                         Column {
                             Text(
@@ -477,21 +502,57 @@ fun CreatePollScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            val typeLabel =
-                                if (viewModel.state.pollType == "single") stringResource(Res.string.single_choice)
-                                else stringResource(Res.string.multiple_choice)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .border(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            var typeExpanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(
+                                expanded = typeExpanded,
+                                onExpandedChange = { typeExpanded = it }
                             ) {
-                                Text(text = typeLabel, style = MaterialTheme.typography.bodyMedium)
+                                val typeLabel =
+                                    if (viewModel.state.pollType == "single") stringResource(Res.string.single_choice)
+                                    else stringResource(Res.string.multiple_choice)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .border(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .clickable { typeExpanded = true }
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable)
+                                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                                ) {
+                                    Text(
+                                        text = typeLabel,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                                ExposedDropdownMenu(
+                                    expanded = typeExpanded,
+                                    onDismissRequest = { typeExpanded = false }
+                                ) {
+                                    listOf(
+                                        "single" to Res.string.single_choice,
+                                        "multiple" to Res.string.multiple_choice
+                                    ).forEach { (type, labelRes) ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(labelRes),
+                                                    color = MaterialTheme.colorScheme.onBackground
+                                                )
+                                            },
+                                            onClick = {
+                                                viewModel.onPollTypeChanged(type)
+                                                typeExpanded = false
+                                            },
+                                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                                        )
+                                    }
+                                }
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -542,23 +603,18 @@ fun CreatePollScreen(
                                 Text(stringResource(Res.string.publish_now))
                             }
                             OutlinedButton(
-                                onClick = { },
+                                onClick = { showScheduleDialog = true },
                                 modifier = Modifier.fillMaxWidth()
                                     .pointerHoverIcon(PointerIcon.Hand),
                                 shape = RoundedCornerShape(8.dp),
                                 border = androidx.compose.foundation.BorderStroke(
                                     1.dp,
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                                )
+                                ),
+                                enabled = !viewModel.state.isLoading
                             ) {
-                                Icon(
-                                    IconEye,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    stringResource(Res.string.preview),
+                                    stringResource(Res.string.schedule),
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
                             }
@@ -597,7 +653,8 @@ fun CreatePollScreen(
                                     )
                                     Text(
                                         languageName(form.language),
-                                        style = MaterialTheme.typography.bodySmall
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onBackground
                                     )
                                 }
                             }
@@ -623,7 +680,197 @@ fun CreatePollScreen(
                 }
             }
         }
+
+        if (showScheduleDialog) {
+            ScheduleDialog(
+                onConfirm = { timestamp ->
+                    viewModel.schedule(timestamp)
+                    showScheduleDialog = false
+                },
+                onDismiss = { showScheduleDialog = false }
+            )
+        }
     }
+}
+
+@Composable
+private fun ScheduleDialog(
+    onConfirm: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val now = Clock.System.now()
+    val localNow = now.toLocalDateTime(TimeZone.currentSystemDefault())
+
+    var year by remember { mutableStateOf(localNow.year.toString()) }
+    var month by remember { mutableStateOf(localNow.monthNumber.toString()) }
+    var day by remember { mutableStateOf(localNow.dayOfMonth.toString()) }
+    var hour by remember { mutableStateOf(localNow.hour.toString()) }
+    var minute by remember { mutableStateOf(localNow.minute.toString()) }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(Res.string.picker_activation_date_time),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(Res.string.picker_month),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextField(
+                            value = month,
+                            onValueChange = { month = it.filter { c -> c.isDigit() } },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.4f
+                                ),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.4f
+                                ),
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            )
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(Res.string.picker_day),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextField(
+                            value = day,
+                            onValueChange = { day = it.filter { c -> c.isDigit() } },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.4f
+                                ),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.4f
+                                ),
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            )
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(Res.string.picker_year),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextField(
+                            value = year,
+                            onValueChange = { year = it.filter { c -> c.isDigit() } },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.4f
+                                ),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.4f
+                                ),
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            )
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(Res.string.picker_hour),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextField(
+                            value = hour,
+                            onValueChange = { hour = it.filter { c -> c.isDigit() } },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.4f
+                                ),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.4f
+                                ),
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            )
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(Res.string.picker_minute),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextField(
+                            value = minute,
+                            onValueChange = { minute = it.filter { c -> c.isDigit() } },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.4f
+                                ),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.4f
+                                ),
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            )
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val y = year.toIntOrNull() ?: localNow.year
+                    val m = month.toIntOrNull() ?: localNow.monthNumber
+                    val d = day.toIntOrNull() ?: localNow.dayOfMonth
+                    val h = hour.toIntOrNull() ?: localNow.hour
+                    val min = minute.toIntOrNull() ?: localNow.minute
+                    try {
+                        val dateTime = LocalDateTime(y, m, d, h, min)
+                        val instant = dateTime.toInstant(TimeZone.currentSystemDefault())
+                        onConfirm(instant.toEpochMilliseconds())
+                    } catch (_: Exception) {
+                        // Invalid date — dismiss without scheduling
+                        onDismiss()
+                    }
+                }
+            ) {
+                Text(
+                    stringResource(Res.string.schedule),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    stringResource(Res.string.cancel),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+        }
+    )
 }
 
 @Composable

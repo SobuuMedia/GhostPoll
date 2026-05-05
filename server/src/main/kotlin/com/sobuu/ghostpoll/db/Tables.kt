@@ -2,7 +2,7 @@ package com.sobuu.ghostpoll.db
 
 import org.jetbrains.exposed.sql.Table
 
-/** Core poll record: identity, duration, and schedule. */
+/** Core poll record: identity, duration, schedule, audit trail. */
 object Polls : Table() {
     /** UUID primary key. */
     val id = varchar("id", 36)
@@ -15,6 +15,19 @@ object Polls : Table() {
 
     /** Whether respondents can select multiple answers. */
     val multipleChoice = bool("multiple_choice").default(true)
+
+    /** Unix epoch milliseconds when the poll was created. */
+    val createdAt = long("created_at").default(0)
+
+    /** Unix epoch milliseconds when the poll finished (status → "finished"). */
+    val finishedAt = long("finished_at").nullable()
+
+    /** Unix epoch milliseconds when the poll was archived. */
+    val archivedAt = long("archived_at").nullable()
+
+    /** Username of the user who created this poll. */
+    val createdBy = varchar("created_by", 64).nullable()
+
     override val primaryKey = PrimaryKey(id)
 }
 

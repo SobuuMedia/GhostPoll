@@ -88,6 +88,11 @@
     <string name="no_archived_polls">No archived polls</string>
     <string name="per_page">Per page</string>
     <string name="page_of">%1$s / %2$s</string>
+    <string name="created_at">Created</string>
+    <string name="finished_at">Finished</string>
+    <string name="archived_at">Archived</string>
+    <string name="by_user">by %1$s</string>
+    <string name="by_removed_user">by removed user</string>
 
     <!-- Settings -->
     <string name="settings">Settings</string>
@@ -104,6 +109,7 @@
     <string name="settings_default_duration">Default duration</string>
     <string name="settings_default_duration_hint">How long polls run before closing automatically</string>
     <string name="settings_default_answer_type">Default answer type</string>
+    <string name="settings_default_answer_type_hint">Respondents pick exactly one or any number of options</string>
     <string name="settings_api_key">API Key</string>
     <string name="settings_api_key_hint">Pass this key in the SDK to authenticate with your GhostPoll server.</string>
     <string name="api_key_copy">Copy</string>

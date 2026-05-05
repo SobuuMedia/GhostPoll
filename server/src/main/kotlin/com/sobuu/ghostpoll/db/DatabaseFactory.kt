@@ -2,6 +2,7 @@ package com.sobuu.ghostpoll.db
 
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.SchemaUtils
+import org.jetbrains.exposed.sql.Transaction
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -28,6 +29,7 @@ object DatabaseFactory {
         Database.connect(url, driver = "org.sqlite.JDBC")
         transaction {
             SchemaUtils.create(Polls, PollTranslations, Responses, ApiKeys, AppUsers)
+            migratePollsTable()
 
             // Seed one API key on first startup if none exists yet.
             if (ApiKeys.selectAll().count() == 0L) {
@@ -48,6 +50,25 @@ object DatabaseFactory {
                     it[createdAt] = System.currentTimeMillis()
                 }
             }
+        }
+    }
+
+    /**
+     * Migrates the Polls table by adding missing columns for polls created
+     * before the audit-trail fields were introduced.
+     */
+    private fun Transaction.migratePollsTable() {
+        val hasCreatedAt = try {
+            exec("SELECT created_at FROM polls LIMIT 1")
+            true
+        } catch (_: Exception) {
+            false
+        }
+        if (!hasCreatedAt) {
+            exec("ALTER TABLE polls ADD COLUMN created_at INTEGER DEFAULT 0")
+            exec("ALTER TABLE polls ADD COLUMN finished_at INTEGER")
+            exec("ALTER TABLE polls ADD COLUMN archived_at INTEGER")
+            exec("ALTER TABLE polls ADD COLUMN created_by TEXT")
         }
     }
 

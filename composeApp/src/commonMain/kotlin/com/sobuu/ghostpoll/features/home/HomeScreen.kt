@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -47,11 +48,15 @@ import com.sobuu.ghostpoll.ui.AppCard
 import com.sobuu.ghostpoll.ui.AppHeader
 import com.sobuu.ghostpoll.ui.IconAdd
 import com.sobuu.ghostpoll.ui.IconArchive
+import com.sobuu.ghostpoll.ui.IconArrowBack
+import com.sobuu.ghostpoll.ui.IconArrowForward
 import com.sobuu.ghostpoll.ui.IconPoll
 import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.active_polls
 import ghostpoll.composeapp.generated.resources.app_name
 import ghostpoll.composeapp.generated.resources.archive
+import ghostpoll.composeapp.generated.resources.by_removed_user
+import ghostpoll.composeapp.generated.resources.by_user
 import ghostpoll.composeapp.generated.resources.error_failed_load
 import ghostpoll.composeapp.generated.resources.finished_polls
 import ghostpoll.composeapp.generated.resources.flag_ar
@@ -331,11 +336,43 @@ private fun DashboardColumn(
 
             if (polls.size > 1) {
                 Spacer(modifier = Modifier.height(12.dp))
-                PageDots(
-                    count = polls.size,
-                    current = page,
-                    onSelect = { page = it }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = { page = (page - 1).coerceAtLeast(0) },
+                        enabled = page > 0,
+                        modifier = Modifier.pointerHoverIcon(if (page > 0) PointerIcon.Hand else PointerIcon.Default)
+                    ) {
+                        Icon(
+                            imageVector = IconArrowBack,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (page > 0) MaterialTheme.colorScheme.onBackground
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                        )
+                    }
+                    PageDots(
+                        count = polls.size,
+                        current = page,
+                        onSelect = { page = it }
+                    )
+                    IconButton(
+                        onClick = { page = (page + 1).coerceAtMost(polls.size - 1) },
+                        enabled = page < polls.size - 1,
+                        modifier = Modifier.pointerHoverIcon(if (page < polls.size - 1) PointerIcon.Hand else PointerIcon.Default)
+                    ) {
+                        Icon(
+                            imageVector = IconArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (page < polls.size - 1) MaterialTheme.colorScheme.onBackground
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                        )
+                    }
+                }
             }
         }
     }
@@ -377,10 +414,26 @@ private fun NewPollResultCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Badges
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatusBadge(timeLabel)
-            PollTypeBadge(poll.multipleChoice)
+        // Badges + creator
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusBadge(timeLabel)
+                PollTypeBadge(poll.multipleChoice)
+            }
+            val creatorText = if (poll.createdBy != null) {
+                stringResource(Res.string.by_user, poll.createdBy)
+            } else {
+                stringResource(Res.string.by_removed_user)
+            }
+            Text(
+                text = creatorText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))

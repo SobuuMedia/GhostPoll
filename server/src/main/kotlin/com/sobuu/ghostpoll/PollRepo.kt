@@ -4,10 +4,12 @@ import com.sobuu.ghostpoll.db.PollTranslations
 import com.sobuu.ghostpoll.db.Polls
 import com.sobuu.ghostpoll.db.Responses
 import kotlinx.serialization.json.Json
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.sql.update
 import java.util.UUID
 
 /**
@@ -32,16 +34,43 @@ object PollRepo {
         duration: Int,
         scheduledAt: Long,
         translations: List<PollTranslation>,
-        multipleChoice: Boolean
+        multipleChoice: Boolean,
+        createdAt: Long,
+        finishedAt: Long?,
+        archivedAt: Long?,
+        createdBy: String?
     ): Poll {
         val expiresAt = scheduledAt + duration * 3_600_000L
         val now = System.currentTimeMillis()
         val status = when {
+            archivedAt != null -> "archived"
             now < scheduledAt -> "scheduled"
             now < expiresAt -> "active"
             else -> "finished"
         }
-        return Poll(id, translations, duration, scheduledAt, expiresAt, status, multipleChoice)
+        // Auto-set finishedAt the first time a poll transitions to finished
+        val effectiveFinishedAt = finishedAt ?: if (status == "finished") {
+            val ft = now
+            transaction {
+                Polls.update({ Polls.id eq id }) {
+                    it[Polls.finishedAt] = ft
+                }
+            }
+            ft
+        } else null
+        return Poll(
+            id,
+            translations,
+            duration,
+            scheduledAt,
+            expiresAt,
+            status,
+            multipleChoice,
+            createdAt,
+            effectiveFinishedAt,
+            archivedAt,
+            createdBy
+        )
     }
 
     /**
@@ -79,7 +108,11 @@ object PollRepo {
                 duration = pollRow[Polls.duration],
                 scheduledAt = pollRow[Polls.scheduledAt],
                 translations = translations,
-                multipleChoice = pollRow[Polls.multipleChoice]
+                multipleChoice = pollRow[Polls.multipleChoice],
+                createdAt = pollRow[Polls.createdAt],
+                finishedAt = pollRow[Polls.finishedAt],
+                archivedAt = pollRow[Polls.archivedAt],
+                createdBy = pollRow[Polls.createdBy]
             )
         }
     }
@@ -92,13 +125,16 @@ object PollRepo {
      *
      * @return The fully constructed [Poll] including the generated ID.
      */
-    fun create(request: CreatePollRequest): Poll = transaction {
+    fun create(request: CreatePollRequest, createdBy: String? = null): Poll = transaction {
         val id = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
         Polls.insert {
             it[Polls.id] = id
             it[Polls.duration] = request.duration
             it[Polls.scheduledAt] = request.scheduledAt
             it[Polls.multipleChoice] = request.multipleChoice
+            it[Polls.createdAt] = now
+            it[Polls.createdBy] = createdBy
         }
         request.translations.forEach { translation ->
             PollTranslations.insert {
@@ -113,7 +149,11 @@ object PollRepo {
             request.duration,
             request.scheduledAt,
             request.translations,
-            request.multipleChoice
+            request.multipleChoice,
+            now,
+            null,
+            null,
+            createdBy
         )
     }
 
@@ -173,5 +213,55 @@ object PollRepo {
             Polls.deleteWhere { Polls.id eq pollId }
         }
         exists
+    }
+
+    /**
+     * Archives a finished poll by setting [archivedAt].
+     *
+     * @param pollId UUID of the poll to archive.
+     * @return `true` if the poll was archived, `false` if not found or already archived.
+     */
+    fun archivePoll(pollId: String): Boolean = transaction {
+        val row =
+            Polls.selectAll().where { Polls.id eq pollId }.firstOrNull() ?: return@transaction false
+        if (row[Polls.archivedAt] != null) return@transaction false
+        Polls.update({ Polls.id eq pollId }) {
+            it[archivedAt] = System.currentTimeMillis()
+        }
+        true
+    }
+
+    /**
+     * Returns all archived polls.
+     */
+    fun getArchived(): List<Poll> = transaction {
+        Polls.selectAll()
+            .where { Polls.archivedAt.isNotNull() }
+            .toList()
+            .map { pollRow ->
+                val id = pollRow[Polls.id]
+                val translations = PollTranslations
+                    .selectAll()
+                    .where { PollTranslations.pollId eq id }
+                    .toList()
+                    .map {
+                        PollTranslation(
+                            language = it[PollTranslations.language],
+                            question = it[PollTranslations.question],
+                            options = Json.decodeFromString(it[PollTranslations.options])
+                        )
+                    }
+                buildPoll(
+                    id = id,
+                    duration = pollRow[Polls.duration],
+                    scheduledAt = pollRow[Polls.scheduledAt],
+                    translations = translations,
+                    multipleChoice = pollRow[Polls.multipleChoice],
+                    createdAt = pollRow[Polls.createdAt],
+                    finishedAt = pollRow[Polls.finishedAt],
+                    archivedAt = pollRow[Polls.archivedAt],
+                    createdBy = pollRow[Polls.createdBy]
+                )
+            }
     }
 }

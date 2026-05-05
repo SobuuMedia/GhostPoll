@@ -42,7 +42,15 @@ data class Poll(
     /** "scheduled" | "active" | "finished" */
     val status: String,
     /** Whether respondents can select multiple answers. */
-    val multipleChoice: Boolean = true
+    val multipleChoice: Boolean = true,
+    /** Unix epoch milliseconds when the poll was created. */
+    val createdAt: Long = 0,
+    /** Unix epoch milliseconds when the poll finished. */
+    val finishedAt: Long? = null,
+    /** Unix epoch milliseconds when the poll was archived. */
+    val archivedAt: Long? = null,
+    /** Username of the user who created this poll. */
+    val createdBy: String? = null
 )
 
 /** Credentials for the admin login endpoint. */
@@ -320,6 +328,29 @@ object PollClient {
      */
     suspend fun rotateApiKey(): ApiKeyResponse {
         val response = client.post("$BASE_URL/admin/api-key/rotate") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        checkStatus(response)
+        return response.body()
+    }
+
+    /**
+     * Archives a finished poll (admin endpoint).
+     * Requires a valid [token].
+     */
+    suspend fun archivePoll(pollId: String) {
+        val response = client.post("$BASE_URL/admin/polls/$pollId/archive") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        checkStatus(response)
+    }
+
+    /**
+     * Fetches all archived polls (admin endpoint).
+     * Requires a valid [token].
+     */
+    suspend fun fetchArchivedPolls(): List<Poll> {
+        val response = client.get("$BASE_URL/admin/archive") {
             header(HttpHeaders.Authorization, "Bearer $token")
         }
         checkStatus(response)

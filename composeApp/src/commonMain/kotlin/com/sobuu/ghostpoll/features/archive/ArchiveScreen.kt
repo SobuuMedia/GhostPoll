@@ -39,8 +39,13 @@ import com.sobuu.ghostpoll.ui.AppHeader
 import com.sobuu.ghostpoll.ui.IconArrowBack
 import com.sobuu.ghostpoll.ui.IconArrowForward
 import ghostpoll.composeapp.generated.resources.Res
+import ghostpoll.composeapp.generated.resources.archived_at
 import ghostpoll.composeapp.generated.resources.archived_polls
 import ghostpoll.composeapp.generated.resources.by_language
+import ghostpoll.composeapp.generated.resources.by_removed_user
+import ghostpoll.composeapp.generated.resources.by_user
+import ghostpoll.composeapp.generated.resources.created_at
+import ghostpoll.composeapp.generated.resources.finished_at
 import ghostpoll.composeapp.generated.resources.flag_ar
 import ghostpoll.composeapp.generated.resources.flag_de
 import ghostpoll.composeapp.generated.resources.flag_en
@@ -59,6 +64,7 @@ import ghostpoll.composeapp.generated.resources.per_page
 import ghostpoll.composeapp.generated.resources.single_choice
 import ghostpoll.composeapp.generated.resources.time_finished
 import ghostpoll.composeapp.generated.resources.total_responses
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -151,7 +157,35 @@ private fun ArchivedPollCard(entry: ArchivedEntry) {
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Dates & creator
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (poll.createdAt > 0) {
+                Text(
+                    text = "${stringResource(Res.string.created_at)}: ${formatDate(poll.createdAt)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (poll.finishedAt != null) {
+                Text(
+                    text = "${stringResource(Res.string.finished_at)}: ${formatDate(poll.finishedAt)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (poll.archivedAt != null) {
+                Text(
+                    text = "${stringResource(Res.string.archived_at)}: ${formatDate(poll.archivedAt)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
         Text(
             text = translation?.question ?: "",
@@ -160,11 +194,24 @@ private fun ArchivedPollCard(entry: ArchivedEntry) {
         )
 
         Row(
-            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             poll.translations.forEach { LanguageChip(it.language) }
         }
+
+        // Creator
+        val creatorText = if (poll.createdBy != null) {
+            stringResource(Res.string.by_user, poll.createdBy)
+        } else {
+            stringResource(Res.string.by_removed_user)
+        }
+        Text(
+            text = creatorText,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
 
         // Results
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -174,7 +221,11 @@ private fun ArchivedPollCard(entry: ArchivedEntry) {
                         modifier = Modifier.fillMaxWidth().height(44.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
-                        Text(text = option, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            text = option,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
                     }
                 }
             }
@@ -346,6 +397,13 @@ private fun BadgePill(text: String, bg: Color, textColor: Color) {
     ) {
         Text(text = text, style = MaterialTheme.typography.labelSmall, color = textColor)
     }
+}
+
+private fun formatDate(timestamp: Long): String {
+    val instant = kotlinx.datetime.Instant.fromEpochMilliseconds(timestamp)
+    val dateTime = instant.toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+    val month = dateTime.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)
+    return "${month} ${dateTime.dayOfMonth}, ${dateTime.year}"
 }
 
 private fun languageFlag(lang: String): DrawableResource = when (lang) {

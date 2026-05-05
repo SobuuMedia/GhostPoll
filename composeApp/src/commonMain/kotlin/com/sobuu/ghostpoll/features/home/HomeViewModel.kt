@@ -38,6 +38,13 @@ class HomeViewModel : ViewModel() {
     val finishedPolls get() = polls.filter { it.status == "finished" && !ArchiveStore.isArchived(it.id) }
 
     fun archivePoll(poll: Poll) {
+        viewModelScope.launch {
+            try {
+                PollClient.archivePoll(poll.id)
+            } catch (_: Exception) {
+                // If server call fails, still archive locally for UX responsiveness
+            }
+        }
         ArchiveStore.archive(poll, results[poll.id] ?: PollResults(poll.id, emptyMap()))
     }
 

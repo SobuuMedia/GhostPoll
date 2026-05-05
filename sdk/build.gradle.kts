@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidLibrary)
+    alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlin.serialization)
@@ -23,12 +23,16 @@ version = "0.1.0"
 // ---------------------------------------------------------------------------
 
 kotlin {
-    androidTarget {
+    android {
+        namespace = "com.ghostpoll.sdk"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
-        // Publish only the release variant to Maven
-        publishLibraryVariants("release")
+
+        androidResources { enable = true }
     }
 
     listOf(
@@ -103,23 +107,6 @@ compose.resources {
     publicResClass = false
     packageOfResClass = "com.ghostpoll.sdk.resources"
     generateResClass = auto
-}
-
-android {
-    namespace = "com.ghostpoll.sdk"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    defaultConfig {
-        minSdk = libs.versions.android.minSdk.get().toInt()
-    }
-    publishing {
-        singleVariant("release") {
-            withSourcesJar()
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------
