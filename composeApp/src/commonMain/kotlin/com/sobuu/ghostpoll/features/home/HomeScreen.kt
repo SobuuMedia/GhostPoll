@@ -87,6 +87,7 @@ import ghostpoll.composeapp.generated.resources.new_poll
 import ghostpoll.composeapp.generated.resources.no_active_polls
 import ghostpoll.composeapp.generated.resources.no_finished_polls
 import ghostpoll.composeapp.generated.resources.no_scheduled_polls
+import ghostpoll.composeapp.generated.resources.results_other
 import ghostpoll.composeapp.generated.resources.retry
 import ghostpoll.composeapp.generated.resources.scheduled_polls
 import ghostpoll.composeapp.generated.resources.single_choice
@@ -330,6 +331,7 @@ private fun DashboardColumn(
             NewPollResultCard(
                 poll = poll,
                 results = pollResults,
+                writeIns = fullResults?.writeIns ?: emptyList(),
                 timeLabel = timeLabel(poll),
                 onArchive = onArchive?.let { { it(poll) } }
             )
@@ -386,13 +388,16 @@ private fun DashboardColumn(
 private fun NewPollResultCard(
     poll: Poll,
     results: Map<String, Int>,
+    writeIns: List<String> = emptyList(),
     timeLabel: TimeLabel,
     onArchive: (() -> Unit)? = null
 ) {
     val translation = poll.translations.firstOrNull()
     val options = translation?.options ?: emptyList()
-    val total = results.values.sum().coerceAtLeast(1)
-    val hasResults = results.isNotEmpty()
+    val writeInCount = writeIns.size
+    val responseTotal = results.values.sum() + writeInCount
+    val total = responseTotal.coerceAtLeast(1)
+    val hasResults = results.isNotEmpty() || writeInCount > 0
 
     Column(modifier = Modifier.fillMaxWidth()) {
         // Title + flags
@@ -450,6 +455,15 @@ private fun NewPollResultCard(
             )
             Spacer(modifier = Modifier.height(10.dp))
         }
+        // Aggregate "Other" write-in bar.
+        if (writeInCount > 0) {
+            ResultBarRow(
+                label = stringResource(Res.string.results_other),
+                pct = if (total > 0) (writeInCount * 100 / total) else 0,
+                isFinished = isFinished
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
 
         // Bottom row
         Spacer(modifier = Modifier.height(4.dp))
@@ -459,7 +473,7 @@ private fun NewPollResultCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (hasResults) "${results.values.sum()} ${stringResource(Res.string.total_responses)}" else "",
+                text = if (hasResults) "$responseTotal ${stringResource(Res.string.total_responses)}" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

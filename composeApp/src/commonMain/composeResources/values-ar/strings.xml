@@ -66,21 +66,66 @@
     <string name="per_page">لكل صفحة</string>
     <string name="page_of">%1$s / %2$s</string>
 
+    <!-- Sidebar -->
+    <string name="nav_dashboard">لوحة التحكم</string>
+    <string name="nav_users">المستخدمون</string>
+    <string name="nav_apps">التطبيقات</string>
+    <string name="nav_archive">الأرشيف</string>
+    <string name="nav_settings">الإعدادات</string>
+
     <!-- Settings -->
     <string name="settings">الإعدادات</string>
     <string name="settings_language">لغة لوحة التحكم</string>
     <string name="settings_appearance">المظهر</string>
     <string name="settings_dark_mode">الوضع الداكن</string>
     <string name="settings_dark_mode_hint">يتم حفظ التغييرات تلقائيًا في متصفحك</string>
-    <string name="settings_api_key">مفتاح API</string>
-    <string name="settings_api_key_hint">استخدم هذا المفتاح في SDK للمصادقة مع خادم GhostPoll الخاص بك.</string>
-    <string name="api_key_copy">نسخ</string>
-    <string name="api_key_copied">تم النسخ!</string>
-    <string name="api_key_rotate">تدوير المفتاح…</string>
-    <string name="api_key_rotate_title">تدوير مفتاح API؟</string>
-    <string name="api_key_rotate_confirm">سيؤدي هذا إلى إبطال مفتاحك الحالي. سيتوقف أي SDK يستخدم المفتاح القديم عن العمل حتى يتم تحديثه.</string>
-    <string name="error_load_api_key">تعذّر تحميل مفتاح API</string>
-    <string name="error_rotate_api_key">تعذّر تدوير مفتاح API</string>
+
+    <!-- Users -->
+    <string name="users_title">المستخدمون</string>
+    <string name="users_members_count">%1$s أعضاء</string>
+    <string name="invite_user">دعوة مستخدم</string>
+    <string name="invite_user_dialog_title">دعوة مستخدم</string>
+    <string name="role">الدور</string>
+    <string name="delete_user_title">حذف مستخدم</string>
+    <string name="delete_user_confirm">هل أنت متأكد من أنك تريد حذف "%1$s"؟</string>
+    <string name="error_generic">حدث خطأ</string>
+    <string name="error_failed_load_users">تعذّر تحميل المستخدمين</string>
+    <string name="error_failed_create_user">تعذّر إنشاء المستخدم</string>
+    <string name="error_failed_delete_user">تعذّر حذف المستخدم</string>
+    <string name="joined_date">انضم في %1$s</string>
+    <string name="name_header">الاسم</string>
+    <string name="email_header">البريد الإلكتروني</string>
+    <string name="role_header">الدور</string>
+    <string name="status_header">الحالة</string>
+
+    <!-- Apps -->
+    <string name="apps_title">التطبيقات</string>
+    <string name="apps_subtitle">إدارة التطبيقات التي تتواصل مع خادم GhostPoll الخاص بك.</string>
+    <string name="apps_create">إنشاء تطبيق</string>
+    <string name="apps_create_dialog_title">إنشاء تطبيق جديد</string>
+    <string name="apps_create_dialog_name">اسم التطبيق</string>
+    <string name="apps_create_dialog_name_hint">3–64 حرفاً، يجب أن يكون فريداً</string>
+    <string name="apps_create_dialog_submit">إنشاء</string>
+    <string name="apps_create_success">تم إنشاء التطبيق. انسخ المفتاح الآن — هذا هو المكان الوحيد الذي يُظهره بالكامل.</string>
+    <string name="apps_empty_title">لا توجد تطبيقات</string>
+    <string name="apps_empty_subtitle">أنشئ تطبيقك الأول لإصدار مفتاح API.</string>
+    <string name="apps_row_created_by">أنشأه %1$s في %2$s</string>
+    <string name="apps_row_rotate">تدوير المفتاح</string>
+    <string name="apps_row_rotate_confirm">سيؤدي هذا إلى إبطال المفتاح الحالي. يجب تحديث عملاء SDK الذين يستخدمونه. هل تريد المتابعة؟</string>
+    <string name="apps_row_delete">حذف التطبيق</string>
+    <string name="apps_row_delete_confirm">حذف هذا التطبيق ومفتاحه نهائياً؟ عملاء SDK الذين يستخدمونه سيتوقفون عن العمل.</string>
+    <string name="apps_error_load">تعذر تحميل التطبيقات. يرجى المحاولة مرة أخرى.</string>
+    <string name="apps_error_create_duplicate">يوجد تطبيق بهذا الاسم بالفعل.</string>
+    <string name="apps_error_create_invalid">يجب أن يكون الاسم بين 3 و 64 حرفاً.</string>
+    <string name="apps_error_generic">حدث خطأ. يرجى المحاولة مرة أخرى.</string>
+    <string name="apps_key_copied">تم النسخ</string>
+    <string name="apps_copy">نسخ</string>
+    <string name="apps_assign">تعيين مستخدمين</string>
+    <string name="apps_assign_dialog_title">تعيين مستخدمين إلى %1$s</string>
+    <string name="apps_assign_dialog_submit">حفظ</string>
+    <string name="apps_assigned_none">لا يوجد مستخدمون معينون</string>
+    <string name="apps_assigned_users">تم التعيين إلى %1$s</string>
+    <string name="apps_assign_create_label">تعيين مستخدمين (اختياري)</string>
 
     <!-- Developer options -->
     <string name="dev_options">خيارات المطور</string>
@@ -127,4 +172,8 @@
     <string name="lang_ko">الكورية</string>
     <string name="lang_ar">العربية</string>
     <string name="lang_hi">الهندية</string>
+    <string name="allow_other_label">السماح بإجابة حرة</string>
+    <string name="allow_other_hint">يضيف خيار "أخرى" حيث يمكن للمشاركين كتابة إجابتهم الخاصة</string>
+    <string name="results_other">أخرى (إجابة حرة)</string>
+    <string name="results_write_ins">الإجابات الحرة</string>
 </resources>

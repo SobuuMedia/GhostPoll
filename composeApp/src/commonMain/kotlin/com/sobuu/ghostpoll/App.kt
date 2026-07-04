@@ -1,6 +1,7 @@
 package com.sobuu.ghostpoll
 
 import Screen
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,6 +11,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.sobuu.ghostpoll.features.apps.AppsScreen
+import com.sobuu.ghostpoll.features.apps.AppsViewModel
 import com.sobuu.ghostpoll.features.archive.ArchiveScreen
 import com.sobuu.ghostpoll.features.archive.ArchiveViewModel
 import com.sobuu.ghostpoll.features.createpoll.CreatePollScreen
@@ -106,6 +109,15 @@ fun App(
                         isWide = isWide,
                         onMenuClick = onMenuClick,
                         onBack = { navController.popBackStack() }
+                    )
+                }
+            }
+            composable(Screen.Apps.route) {
+                val appsViewModel = remember { AppsViewModel() }
+                AuthScreen(navController, loginViewModel) { isWide, onMenuClick ->
+                    AppsScreen(
+                        viewModel = appsViewModel,
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize()
                     )
                 }
             }

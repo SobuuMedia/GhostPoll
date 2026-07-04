@@ -1,7 +1,9 @@
 package com.sobuu.ghostpoll
 
-import com.sobuu.ghostpoll.db.ApiKeys
+import com.sobuu.ghostpoll.db.AppApiKeys
+import com.sobuu.ghostpoll.db.AppAssignments
 import com.sobuu.ghostpoll.db.AppUsers
+import com.sobuu.ghostpoll.db.Apps
 import com.sobuu.ghostpoll.db.DatabaseFactory
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -27,7 +29,9 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.serialization.Serializable
-import org.jetbrains.exposed.sql.deleteAll
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -64,6 +68,8 @@ data class Poll(
     val status: String,
     /** Whether respondents can select multiple answers. */
     val multipleChoice: Boolean = true,
+    /** Whether respondents may add a free-text ("Other") write-in answer. */
+    val allowOther: Boolean = false,
     /** Unix epoch milliseconds when the poll was created. */
     val createdAt: Long = 0,
     /** Unix epoch milliseconds when the poll finished. */
@@ -78,10 +84,12 @@ data class Poll(
 @Serializable
 data class PollResponse(
     val pollId: String,
-    /** The exact text of the chosen option. */
+    /** The exact text of the chosen option, or the voter's free-text when [isFreeText]. */
     val answer: String,
     /** Language of the respondent's device. Defaults to "en". */
-    val language: String = "en"
+    val language: String = "en",
+    /** Whether [answer] is a free-text ("Other") write-in rather than a fixed option. */
+    val isFreeText: Boolean = false
 )
 
 /** Payload for creating a new poll. */
@@ -93,7 +101,9 @@ data class CreatePollRequest(
     /** Unix epoch milliseconds for poll start time. */
     val scheduledAt: Long,
     /** Whether respondents can select multiple answers. Defaults to true. */
-    val multipleChoice: Boolean = true
+    val multipleChoice: Boolean = true,
+    /** Whether respondents may add a free-text ("Other") write-in answer. Defaults to false. */
+    val allowOther: Boolean = false
 )
 
 /** Login credentials. */
@@ -113,12 +123,57 @@ data class PollResults(
     /** Total responses per language code (e.g. "en" → 142). */
     val byLanguage: Map<String, Int> = emptyMap(),
     /** For each option text: how many respondents in each language chose it. */
-    val resultsByLanguage: Map<String, Map<String, Int>> = emptyMap()
+    val resultsByLanguage: Map<String, Map<String, Int>> = emptyMap(),
+    /** Free-text ("Other") write-in answers, one entry per submission. Count = size. */
+    val writeIns: List<String> = emptyList()
 )
 
 /** The project API key returned by the admin endpoints. */
 @Serializable
 data class ApiKeyResponse(val key: String)
+
+/** A registered SDK client app, without its API key value. */
+@Serializable
+data class App(
+    val id: String,
+    val name: String,
+    val createdAt: Long,
+    val createdBy: String?
+)
+
+/** App row with its API key masked for display in the dashboard list. */
+@Serializable
+data class AppWithMaskedKey(
+    val id: String,
+    val name: String,
+    val createdAt: Long,
+    val createdBy: String?,
+    val maskedKey: String,
+    val assignedTo: List<String> = emptyList()
+)
+
+/** App row with its full plaintext API key — returned only on create. */
+@Serializable
+data class AppWithKey(
+    val id: String,
+    val name: String,
+    val createdAt: Long,
+    val createdBy: String?,
+    val apiKey: String,
+    val assignedTo: List<String> = emptyList()
+)
+
+/** Payload for creating a new app. */
+@Serializable
+data class CreateAppRequest(val name: String, val assignedTo: List<String> = emptyList())
+
+/** Payload for assigning a user to an app. */
+@Serializable
+data class AssignRequest(val username: String)
+
+/** Mask an API key for display — all chars blocked except the last 4. */
+internal fun maskApiKey(key: String): String =
+    if (key.length <= 4) key else "•".repeat(key.length - 4) + key.takeLast(4)
 
 /** Standard error envelope. */
 @Serializable
@@ -168,8 +223,8 @@ private val VALID_ROLES = setOf("admin", "editor", "viewer")
 internal fun isValidApiKey(key: String?): Boolean {
     if (key.isNullOrBlank()) return false
     return transaction {
-        ApiKeys.selectAll()
-            .where { ApiKeys.keyValue eq key }
+        AppApiKeys.selectAll()
+            .where { AppApiKeys.keyValue eq key }
             .count() > 0
     }
 }
@@ -485,32 +540,250 @@ fun Application.configureServer() {
             call.respond(PollRepo.getArchived())
         }
 
-        // --- API key management (admin only) ---
+        // --- App management (admin only) ---
 
-        get("/admin/api-key") {
+        get("/admin/apps") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            val session = getSession(token)
+            if (session == null) {
+                call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Unauthorized"))
+                return@get
+            }
+            if (session.role !in listOf("admin", "editor", "viewer")) {
+                call.respond(HttpStatusCode.Forbidden, ErrorResponse("Insufficient permissions"))
+                return@get
+            }
+            val rows = transaction {
+                val all = Apps.selectAll().map { appRow ->
+                    val key = AppApiKeys
+                        .selectAll()
+                        .where { AppApiKeys.appId eq appRow[Apps.id] }
+                        .firstOrNull()
+                        ?.get(AppApiKeys.keyValue)
+                        ?: ""
+                    val assignedTo = AppAssignments
+                        .selectAll()
+                        .where { AppAssignments.appId eq appRow[Apps.id] }
+                        .map { it[AppAssignments.username] }
+                    AppWithMaskedKey(
+                        id = appRow[Apps.id],
+                        name = appRow[Apps.name],
+                        createdAt = appRow[Apps.createdAt],
+                        createdBy = appRow[Apps.createdBy],
+                        maskedKey = maskApiKey(key),
+                        assignedTo = assignedTo
+                    )
+                }
+                if (session.role == "admin") {
+                    all
+                } else {
+                    all.filter { app -> app.assignedTo.contains(session.username) }
+                }
+            }
+            call.respond(rows)
+        }
+
+        post("/admin/apps") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!requireRole(call, token, "admin")) return@post
+            val req = call.receive<CreateAppRequest>()
+            val name = req.name.trim()
+            if (name.length !in 3..64) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Name must be between 3 and 64 characters")
+                )
+                return@post
+            }
+            val nameTaken = transaction {
+                Apps.selectAll().where { Apps.name eq name }.count() > 0
+            }
+            if (nameTaken) {
+                call.respond(HttpStatusCode.Conflict, ErrorResponse("App name already in use"))
+                return@post
+            }
+            val session = getSession(token)
+            val newAppId = UUID.randomUUID().toString()
+            val newKey = DatabaseFactory.generateApiKey()
+            val now = System.currentTimeMillis()
+            transaction {
+                Apps.insert {
+                    it[id] = newAppId
+                    it[Apps.name] = name
+                    it[createdAt] = now
+                    it[createdBy] = session?.username
+                }
+                AppApiKeys.insert {
+                    it[keyValue] = newKey
+                    it[appId] = newAppId
+                    it[createdAt] = now
+                }
+                req.assignedTo.forEach { username ->
+                    val userExists = AppUsers.selectAll()
+                        .where { AppUsers.username eq username }
+                        .count() > 0
+                    if (userExists) {
+                        AppAssignments.insert {
+                            it[AppAssignments.appId] = newAppId
+                            it[AppAssignments.username] = username
+                        }
+                    }
+                }
+            }
+            session?.let {
+                call.application.environment.log.info(
+                    "AUDIT: ${it.username} created app $newAppId (name=$name)"
+                )
+            }
+            call.respond(
+                AppWithKey(
+                    id = newAppId,
+                    name = name,
+                    createdAt = now,
+                    createdBy = session?.username,
+                    apiKey = newKey,
+                    assignedTo = req.assignedTo
+                )
+            )
+        }
+
+        get("/admin/apps/{id}/api-key") {
             val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
             if (!requireRole(call, token, "admin")) return@get
+            val appId = call.parameters["id"]
+                ?: return@get call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Missing app id")
+                )
+            val targetAppId = appId
             val key = transaction {
-                ApiKeys.selectAll().firstOrNull()?.get(ApiKeys.keyValue) ?: ""
+                AppApiKeys
+                    .selectAll()
+                    .where { AppApiKeys.appId eq targetAppId }
+                    .firstOrNull()
+                    ?.get(AppApiKeys.keyValue)
+            }
+            if (key == null) {
+                call.respond(HttpStatusCode.NotFound, ErrorResponse("App not found"))
+                return@get
             }
             call.respond(ApiKeyResponse(key))
         }
 
-        post("/admin/api-key/rotate") {
+        post("/admin/apps/{id}/rotate-key") {
             val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
             if (!requireRole(call, token, "admin")) return@post
+            val appId = call.parameters["id"]
+                ?: return@post call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Missing app id")
+                )
+            val targetAppId = appId
+            val exists = transaction {
+                Apps.selectAll().where { Apps.id eq targetAppId }.count() > 0
+            }
+            if (!exists) {
+                call.respond(HttpStatusCode.NotFound, ErrorResponse("App not found"))
+                return@post
+            }
             val newKey = DatabaseFactory.generateApiKey()
             transaction {
-                ApiKeys.deleteAll()
-                ApiKeys.insert {
+                AppApiKeys.deleteWhere { AppApiKeys.appId eq targetAppId }
+                AppApiKeys.insert {
                     it[keyValue] = newKey
+                    it[AppApiKeys.appId] = targetAppId
                     it[createdAt] = System.currentTimeMillis()
                 }
             }
             getSession(token)?.let { session ->
-                call.application.environment.log.info("AUDIT: ${session.username} rotated API key")
+                call.application.environment.log.info(
+                    "AUDIT: ${session.username} rotated API key for app $appId"
+                )
             }
             call.respond(ApiKeyResponse(newKey))
+        }
+
+        delete("/admin/apps/{id}") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!requireRole(call, token, "admin")) return@delete
+            val appId = call.parameters["id"]
+                ?: return@delete call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Missing app id")
+                )
+            val targetAppId = appId
+            val deleted = transaction {
+                AppApiKeys.deleteWhere { AppApiKeys.appId eq targetAppId }
+                Apps.deleteWhere { Apps.id eq targetAppId } > 0
+            }
+            if (!deleted) {
+                call.respond(HttpStatusCode.NotFound, ErrorResponse("App not found"))
+                return@delete
+            }
+            getSession(token)?.let { session ->
+                call.application.environment.log.info(
+                    "AUDIT: ${session.username} deleted app $appId"
+                )
+            }
+            call.respond(mapOf("status" to "ok"))
+        }
+
+        post("/admin/apps/{id}/assign") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!requireRole(call, token, "admin")) return@post
+            val appId = call.parameters["id"]
+                ?: return@post call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Missing app id")
+                )
+            val body = call.receive<AssignRequest>()
+            val username = body.username.trim()
+            if (username.isEmpty()) {
+                call.respond(HttpStatusCode.BadRequest, ErrorResponse("Missing username"))
+                return@post
+            }
+            val targetAppId = appId
+            val exists = transaction {
+                Apps.selectAll().where { Apps.id eq targetAppId }.count() > 0
+            }
+            if (!exists) {
+                call.respond(HttpStatusCode.NotFound, ErrorResponse("App not found"))
+                return@post
+            }
+            transaction {
+                val alreadyAssigned = AppAssignments.selectAll()
+                    .where { (AppAssignments.appId eq targetAppId) and (AppAssignments.username eq username) }
+                    .count() > 0
+                if (!alreadyAssigned) {
+                    AppAssignments.insert {
+                        it[AppAssignments.appId] = targetAppId
+                        it[AppAssignments.username] = username
+                    }
+                }
+            }
+            call.respond(mapOf("status" to "ok"))
+        }
+
+        delete("/admin/apps/{id}/assign/{username}") {
+            val token = bearerToken(call.request.headers[HttpHeaders.Authorization])
+            if (!requireRole(call, token, "admin")) return@delete
+            val appId = call.parameters["id"]
+                ?: return@delete call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Missing app id")
+                )
+            val username = call.parameters["username"]
+                ?: return@delete call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("Missing username")
+                )
+            val targetAppId = appId
+            transaction {
+                AppAssignments.deleteWhere {
+                    (AppAssignments.appId eq targetAppId) and (AppAssignments.username eq username)
+                }
+            }
+            call.respond(mapOf("status" to "ok"))
         }
 
         // --- User management (admin only) ---

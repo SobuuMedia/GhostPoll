@@ -39,9 +39,11 @@ private struct GhostPollSheetContent: View {
                 }
                 onComplete()
             },
-            onSubmit: { answers in
+            onSubmit: { answers, otherText in
                 Task {
-                    try? await GhostPoll.shared.submit(pollId: poll.id, answers: answers)
+                    try? await GhostPoll.shared.submit(
+                        pollId: poll.id, answers: answers, otherText: otherText
+                    )
                     onComplete()
                 }
             }

@@ -41,20 +41,28 @@ import kotlinx.coroutines.launch
  *
  * [GhostPoll.init] must be called before this composable enters composition.
  *
+ * @param enabled When false the host is a transparent wrapper: it renders [content] and never
+ *                fetches or shows a poll. Prefer toggling this flag over adding/removing the host
+ *                from the tree, so a consent gate resolving asynchronously does not dispose the host
+ *                mid-fetch. Flipping it back to true triggers a fresh fetch.
  * @param colors  Dialog colors. Defaults to [GhostPollDefaults.colors], which
  *                auto-detects the system dark/light mode.
  * @param content Your screen content.
  */
 @Composable
 fun GhostPollHost(
+    enabled: Boolean = true,
     colors: GhostPollColors = GhostPollDefaults.colors(),
     content: @Composable () -> Unit
 ) {
     var activePoll by remember { mutableStateOf<ActivePoll?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) {
-        activePoll = GhostPoll.fetchActivePoll()
+    // Keyed on [enabled] (not Unit) so the host can stay mounted across a consent gate flipping
+    // false→true without the caller structurally swapping it in/out of the tree — swapping the host
+    // mid-fetch is what cancels the request ("scope left the composition") and hides the poll.
+    LaunchedEffect(enabled) {
+        activePoll = if (enabled) GhostPoll.fetchActivePoll() else null
     }
 
     content()
@@ -73,9 +81,9 @@ fun GhostPollHost(
                     GhostPoll.seenPolls.markAsSeen(poll.id)
                     activePoll = null
                 },
-                onSubmit = { answers ->
+                onSubmit = { answers, otherText ->
                     scope.launch {
-                        GhostPoll.submit(poll.id, answers)
+                        GhostPoll.submit(poll.id, answers, otherText)
                         activePoll = null
                     }
                 }

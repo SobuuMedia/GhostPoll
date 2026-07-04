@@ -84,6 +84,10 @@ class CreatePollViewModel : ViewModel() {
         state = state.copy(pollType = type)
     }
 
+    fun onAllowOtherChanged(enabled: Boolean) {
+        state = state.copy(allowOther = enabled)
+    }
+
     fun release() = publish(scheduledAt = Clock.System.now().toEpochMilliseconds())
 
     fun schedule(scheduledAt: Long) = publish(scheduledAt = scheduledAt)
@@ -108,7 +112,8 @@ class CreatePollViewModel : ViewModel() {
                         translations = translations,
                         duration = state.duration,
                         scheduledAt = scheduledAt,
-                        multipleChoice = state.pollType == "multiple"
+                        multipleChoice = state.pollType == "multiple",
+                        allowOther = state.allowOther
                     )
                 )
                 state = state.copy(isLoading = false, success = true)

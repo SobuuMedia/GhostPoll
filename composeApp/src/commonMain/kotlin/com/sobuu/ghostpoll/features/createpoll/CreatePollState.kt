@@ -10,6 +10,7 @@ data class CreatePollState(
     val forms: List<LanguageForm> = listOf(LanguageForm()),
     val duration: Int = 24,           // hours
     val pollType: String = "multiple", // "multiple" or "single"
+    val allowOther: Boolean = false,   // adds an "Other" free-text write-in option
     val isLoading: Boolean = false,
     val error: CreatePollError? = null,
     val success: Boolean = false

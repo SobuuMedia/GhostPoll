@@ -43,6 +43,8 @@ import ghostpoll.composeapp.generated.resources.flag_ko
 import ghostpoll.composeapp.generated.resources.flag_pt
 import ghostpoll.composeapp.generated.resources.flag_zh
 import ghostpoll.composeapp.generated.resources.poll_results
+import ghostpoll.composeapp.generated.resources.results_other
+import ghostpoll.composeapp.generated.resources.results_write_ins
 import ghostpoll.composeapp.generated.resources.retry
 import ghostpoll.composeapp.generated.resources.total_responses
 import org.jetbrains.compose.resources.DrawableResource
@@ -95,7 +97,8 @@ fun PollResultsScreen(
                 }
                 viewModel.results != null -> {
                     val results = viewModel.results!!
-                    val total = results.results.values.sum()
+                    val writeInCount = results.writeIns.size
+                    val total = results.results.values.sum() + writeInCount
                     val isMultilingual = results.byLanguage.size > 1
 
                     Column(
@@ -124,6 +127,17 @@ fun PollResultsScreen(
                                             ?: emptyMap() else emptyMap()
                                     )
                                 }
+                                // Free-text ("Other") write-ins: a single aggregate bar plus
+                                // the list of individual typed answers.
+                                if (writeInCount > 0) {
+                                    ResultRow(
+                                        option = stringResource(Res.string.results_other),
+                                        count = writeInCount,
+                                        total = total,
+                                        langBreakdown = emptyMap()
+                                    )
+                                    WriteInsSection(writeIns = results.writeIns)
+                                }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = "${stringResource(Res.string.total_responses)}: $total",
@@ -135,6 +149,27 @@ fun PollResultsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WriteInsSection(writeIns: List<String>) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = stringResource(Res.string.results_write_ins),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        )
+        writeIns.forEach { text ->
+            Text(
+                text = "• $text",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

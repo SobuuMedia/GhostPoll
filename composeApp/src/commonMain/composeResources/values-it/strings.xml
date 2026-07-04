@@ -66,21 +66,66 @@
     <string name="per_page">Per pagina</string>
     <string name="page_of">%1$s / %2$s</string>
 
+    <!-- Sidebar -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_users">Utenti</string>
+    <string name="nav_apps">App</string>
+    <string name="nav_archive">Archivio</string>
+    <string name="nav_settings">Impostazioni</string>
+
     <!-- Settings -->
     <string name="settings">Impostazioni</string>
     <string name="settings_language">Lingua della dashboard</string>
     <string name="settings_appearance">Aspetto</string>
     <string name="settings_dark_mode">Modalità scura</string>
     <string name="settings_dark_mode_hint">Le modifiche vengono salvate automaticamente nel tuo browser</string>
-    <string name="settings_api_key">Chiave API</string>
-    <string name="settings_api_key_hint">Usa questa chiave nell\'SDK per autenticarti con il tuo server GhostPoll.</string>
-    <string name="api_key_copy">Copia</string>
-    <string name="api_key_copied">Copiato!</string>
-    <string name="api_key_rotate">Ruota chiave…</string>
-    <string name="api_key_rotate_title">Ruotare la chiave API?</string>
-    <string name="api_key_rotate_confirm">Questo invaliderà la tua chiave attuale. Qualsiasi SDK che usa la vecchia chiave smetterà di funzionare finché non viene aggiornato.</string>
-    <string name="error_load_api_key">Impossibile caricare la chiave API</string>
-    <string name="error_rotate_api_key">Impossibile ruotare la chiave API</string>
+
+    <!-- Users -->
+    <string name="users_title">Utenti</string>
+    <string name="users_members_count">%1$s membri</string>
+    <string name="invite_user">Invita utente</string>
+    <string name="invite_user_dialog_title">Invita utente</string>
+    <string name="role">Ruolo</string>
+    <string name="delete_user_title">Elimina utente</string>
+    <string name="delete_user_confirm">Sei sicuro di voler eliminare "%1$s"?</string>
+    <string name="error_generic">Si è verificato un errore</string>
+    <string name="error_failed_load_users">Impossibile caricare gli utenti</string>
+    <string name="error_failed_create_user">Impossibile creare l\'utente</string>
+    <string name="error_failed_delete_user">Impossibile eliminare l\'utente</string>
+    <string name="joined_date">Iscritto il %1$s</string>
+    <string name="name_header">NOME</string>
+    <string name="email_header">EMAIL</string>
+    <string name="role_header">RUOLO</string>
+    <string name="status_header">STATO</string>
+
+    <!-- Apps -->
+    <string name="apps_title">App</string>
+    <string name="apps_subtitle">Gestisci le app che comunicano con il tuo server GhostPoll.</string>
+    <string name="apps_create">Crea app</string>
+    <string name="apps_create_dialog_title">Crea nuova app</string>
+    <string name="apps_create_dialog_name">Nome dell\'app</string>
+    <string name="apps_create_dialog_name_hint">3–64 caratteri, deve essere unico</string>
+    <string name="apps_create_dialog_submit">Crea</string>
+    <string name="apps_create_success">App creata. Copia la chiave ora — è l\'unico posto dove viene mostrata completa.</string>
+    <string name="apps_empty_title">Nessuna app</string>
+    <string name="apps_empty_subtitle">Crea la tua prima app per generare una chiave API.</string>
+    <string name="apps_row_created_by">Creata da %1$s il %2$s</string>
+    <string name="apps_row_rotate">Ruota chiave</string>
+    <string name="apps_row_rotate_confirm">Questo renderà invalida la chiave attuale. I client SDK che la usano dovranno essere aggiornati. Continuare?</string>
+    <string name="apps_row_delete">Elimina app</string>
+    <string name="apps_row_delete_confirm">Eliminare definitivamente questa app e la sua chiave? I client SDK che la usano smetteranno di funzionare.</string>
+    <string name="apps_error_load">Impossibile caricare le app. Riprova.</string>
+    <string name="apps_error_create_duplicate">Esiste già un\'app con questo nome.</string>
+    <string name="apps_error_create_invalid">Il nome deve essere tra 3 e 64 caratteri.</string>
+    <string name="apps_error_generic">Qualcosa è andato storto. Riprova.</string>
+    <string name="apps_key_copied">Copiato</string>
+    <string name="apps_copy">Copia</string>
+    <string name="apps_assign">Assegna utenti</string>
+    <string name="apps_assign_dialog_title">Assegna utenti a %1$s</string>
+    <string name="apps_assign_dialog_submit">Salva</string>
+    <string name="apps_assigned_none">Nessun utente assegnato</string>
+    <string name="apps_assigned_users">Assegnato a %1$s</string>
+    <string name="apps_assign_create_label">Assegna utenti (opzionale)</string>
 
     <!-- Developer options -->
     <string name="dev_options">Opzioni sviluppatore</string>
@@ -127,4 +172,8 @@
     <string name="lang_ko">Coreano</string>
     <string name="lang_ar">Arabo</string>
     <string name="lang_hi">Hindi</string>
+    <string name="allow_other_label">Consenti risposta libera</string>
+    <string name="allow_other_hint">Aggiunge un'opzione "Altro" in cui i partecipanti possono scrivere la propria risposta</string>
+    <string name="results_other">Altro (risposta libera)</string>
+    <string name="results_write_ins">Risposte libere</string>
 </resources>

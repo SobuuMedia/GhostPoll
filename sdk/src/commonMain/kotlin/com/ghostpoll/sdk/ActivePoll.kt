@@ -12,5 +12,10 @@ data class ActivePoll(
     /** The available answer options. */
     val options: List<String>,
     /** When true the user may select multiple options; when false only one. */
-    val multipleChoice: Boolean
+    val multipleChoice: Boolean,
+    /**
+     * When true, the poll shows an "Other" option where the user can type a
+     * free-text write-in answer in addition to the fixed [options].
+     */
+    val allowOther: Boolean = false
 )

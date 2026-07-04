@@ -16,11 +16,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -34,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.ghostpoll.sdk.resources.Res
 import com.ghostpoll.sdk.resources.cancel
 import com.ghostpoll.sdk.resources.done
+import com.ghostpoll.sdk.resources.other
+import com.ghostpoll.sdk.resources.other_hint
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -51,7 +55,7 @@ internal fun GhostPollDialogContent(
     poll: ActivePoll,
     colors: GhostPollColors,
     onDismiss: () -> Unit,
-    onSubmit: (List<String>) -> Unit
+    onSubmit: (answers: List<String>, otherText: String?) -> Unit
 ) {
     // Build a standalone color scheme so the dialog is never affected by the host app's
     // theme configuration. We derive from the M3 baseline light/dark scheme so all M3
@@ -67,6 +71,9 @@ internal fun GhostPollDialogContent(
 
     MaterialTheme(colorScheme = colorScheme) {
         var selected by remember { mutableStateOf(emptySet<String>()) }
+        // Free-text ("Other") write-in state, only used when poll.allowOther.
+        var otherSelected by remember { mutableStateOf(false) }
+        var otherText by remember { mutableStateOf("") }
 
         Surface(
             color = colors.containerColor,
@@ -88,10 +95,12 @@ internal fun GhostPollDialogContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                selected = if (poll.multipleChoice) {
-                                    if (isSelected) selected - option else selected + option
+                                if (poll.multipleChoice) {
+                                    selected =
+                                        if (isSelected) selected - option else selected + option
                                 } else {
-                                    setOf(option)
+                                    selected = setOf(option)
+                                    otherSelected = false
                                 }
                             }
                             .padding(vertical = 4.dp),
@@ -126,6 +135,69 @@ internal fun GhostPollDialogContent(
                     }
                 }
 
+                // Free-text ("Other") write-in row + inline text field.
+                if (poll.allowOther) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (poll.multipleChoice) {
+                                    otherSelected = !otherSelected
+                                } else {
+                                    otherSelected = true
+                                    selected = emptySet()
+                                }
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (poll.multipleChoice) {
+                            Checkbox(
+                                checked = otherSelected,
+                                onCheckedChange = null,
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = colors.primaryColor,
+                                    checkmarkColor = colors.onPrimaryColor,
+                                    uncheckedColor = colors.onContainerColor.copy(alpha = 0.6f)
+                                )
+                            )
+                        } else {
+                            RadioButton(
+                                selected = otherSelected,
+                                onClick = null,
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = colors.primaryColor,
+                                    unselectedColor = colors.onContainerColor.copy(alpha = 0.6f)
+                                )
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(Res.string.other),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onContainerColor
+                        )
+                    }
+                    if (otherSelected) {
+                        OutlinedTextField(
+                            value = otherText,
+                            onValueChange = { otherText = it },
+                            singleLine = true,
+                            placeholder = { Text(stringResource(Res.string.other_hint)) },
+                            modifier = Modifier.fillMaxWidth().padding(start = 36.dp, top = 4.dp),
+                            colors = TextFieldDefaults.colors(
+                                focusedTextColor = colors.onContainerColor,
+                                unfocusedTextColor = colors.onContainerColor,
+                                focusedContainerColor = colors.containerColor,
+                                unfocusedContainerColor = colors.containerColor,
+                                cursorColor = colors.primaryColor,
+                                focusedIndicatorColor = colors.primaryColor,
+                                unfocusedIndicatorColor = colors.onContainerColor.copy(alpha = 0.4f)
+                            )
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(16.dp))
 
                 Row(
@@ -141,9 +213,15 @@ internal fun GhostPollDialogContent(
                         Text(stringResource(Res.string.cancel))
                     }
                     Spacer(Modifier.width(8.dp))
+                    val hasWriteIn = poll.allowOther && otherSelected && otherText.isNotBlank()
                     Button(
-                        onClick = { onSubmit(selected.toList()) },
-                        enabled = selected.isNotEmpty(),
+                        onClick = {
+                            onSubmit(
+                                selected.toList(),
+                                if (hasWriteIn) otherText.trim() else null
+                            )
+                        },
+                        enabled = selected.isNotEmpty() || hasWriteIn,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.primaryColor,
                             contentColor = colors.onPrimaryColor,

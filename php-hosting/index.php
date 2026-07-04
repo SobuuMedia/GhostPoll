@@ -150,25 +150,38 @@ function rate_limit_check(string $ip, string $action, int $limit, int $windowMs)
 // API key helpers
 // ---------------------------------------------------------------------------
 
-/** Returns the single stored API key, generating and persisting one if none exists yet. */
-function get_or_create_api_key(): string {
-    $db   = get_db();
-    $stmt = $db->query('SELECT key_value FROM api_keys LIMIT 1');
-    $row  = $stmt->fetch();
-    if ($row !== false) return $row['key_value'];
-
-    // Generate: "gp_" + 64 hex chars (32 random bytes)
-    $key = 'gp_' . bin2hex(random_bytes(32));
-    $db->prepare('INSERT INTO api_keys (key_value, created_at) VALUES (?, ?)')
-       ->execute([$key, now_ms()]);
-    return $key;
+/** Generates a new API key: "gp_" + 64 hex chars (32 random bytes). */
+function generate_api_key(): string {
+    return 'gp_' . bin2hex(random_bytes(32));
 }
 
-/** Returns true if the given key matches the stored API key. */
+/** Generates a UUIDv4 string, matching the Ktor server's app id format. */
+function generate_app_id(): string {
+    $b = random_bytes(16);
+    $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);
+    $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
+    $h = bin2hex($b);
+    return sprintf(
+        '%s-%s-%s-%s-%s',
+        substr($h, 0, 8),
+        substr($h, 8, 4),
+        substr($h, 12, 4),
+        substr($h, 16, 4),
+        substr($h, 20)
+    );
+}
+
+/** Mask an API key for display — all chars blocked except the last 4. */
+function mask_api_key(string $key): string {
+    $len = mb_strlen($key, 'UTF-8');
+    return $len <= 4 ? $key : str_repeat('•', $len - 4) . mb_substr($key, -4, null, 'UTF-8');
+}
+
+/** Returns true if the given key matches any registered app's active key. */
 function is_valid_api_key(?string $key): bool {
     if ($key === null || $key === '') return false;
     $db   = get_db();
-    $stmt = $db->prepare('SELECT 1 FROM api_keys WHERE key_value = ? LIMIT 1');
+    $stmt = $db->prepare('SELECT 1 FROM app_api_keys WHERE key_value = ? LIMIT 1');
     $stmt->execute([$key]);
     return (bool) $stmt->fetchColumn();
 }
@@ -304,6 +317,7 @@ function build_poll(array $row, array $translations): array {
         'expiresAt'      => $expiresAt,
         'status'         => $status,
         'multipleChoice' => (bool) $row['multiple_choice'],
+        'allowOther'     => (bool) ($row['allow_other'] ?? false),
     ];
 }
 
@@ -378,7 +392,7 @@ if ($path === '') $path = '/';
 // Note: PHP preg_match populates ALL capture groups; unmatched alternatives become ''.
 // We must check $matches[N] !== '' to know which alternative matched.
 preg_match(
-    '#^(/polls/([^/]+)/responses|/admin/polls/([^/]+)/results|/admin/polls/([^/]+)|/admin/users/([^/]+))$#',
+    '#^(/polls/([^/]+)/responses|/admin/polls/([^/]+)/results|/admin/polls/([^/]+)|/admin/users/([^/]+)|/admin/apps/([^/]+)/api-key|/admin/apps/([^/]+)/rotate-key|/admin/apps/([^/]+)|/admin/apps/([^/]+)/assign/([^/]+)|/admin/apps/([^/]+)/assign)$#',
     $path,
     $matches
 );
@@ -437,11 +451,13 @@ if ($method === 'POST' && isset($matches[1]) && $matches[1] !== '' && str_ends_w
     $err    = validate_poll_response($req);
     if ($err !== null) error_out(400, $err);
     $db = get_db();
+    $isFreeText = isset($req['isFreeText']) ? (bool) $req['isFreeText'] : false;
     $db->prepare(
-        'INSERT INTO responses (poll_id, answer, language, timestamp) VALUES (?, ?, ?, ?)'
+        'INSERT INTO responses (poll_id, answer, is_free_text, language, timestamp) VALUES (?, ?, ?, ?, ?)'
     )->execute([
         $pollId,
         trim($req['answer']),
+        $isFreeText ? 1 : 0,
         $req['language'] ?? 'en',
         now_ms(),
     ]);
@@ -461,15 +477,16 @@ if ($method === 'POST' && $path === '/admin/polls') {
     $err = validate_create_poll($req);
     if ($err !== null) error_out(400, $err);
 
-    $id       = uuid();
-    $duration = $req['duration'] ?? 24;
-    $schedAt  = (int) $req['scheduledAt'];
-    $multi    = isset($req['multipleChoice']) ? (bool) $req['multipleChoice'] : true;
-    $db       = get_db();
+    $id         = uuid();
+    $duration   = $req['duration'] ?? 24;
+    $schedAt    = (int) $req['scheduledAt'];
+    $multi      = isset($req['multipleChoice']) ? (bool) $req['multipleChoice'] : true;
+    $allowOther = isset($req['allowOther']) ? (bool) $req['allowOther'] : false;
+    $db         = get_db();
 
     $db->prepare(
-        'INSERT INTO polls (id, duration, scheduled_at, multiple_choice) VALUES (?, ?, ?, ?)'
-    )->execute([$id, $duration, $schedAt, $multi ? 1 : 0]);
+        'INSERT INTO polls (id, duration, scheduled_at, multiple_choice, allow_other) VALUES (?, ?, ?, ?, ?)'
+    )->execute([$id, $duration, $schedAt, $multi ? 1 : 0, $allowOther ? 1 : 0]);
 
     foreach ($req['translations'] as $t) {
         $db->prepare(
@@ -490,7 +507,13 @@ if ($method === 'POST' && $path === '/admin/polls') {
     ], $req['translations']);
 
     json_out(201, build_poll(
-        ['id' => $id, 'duration' => $duration, 'scheduled_at' => $schedAt, 'multiple_choice' => $multi],
+        [
+            'id'             => $id,
+            'duration'       => $duration,
+            'scheduled_at'   => $schedAt,
+            'multiple_choice' => $multi,
+            'allow_other'    => $allowOther,
+        ],
         $translations
     ));
 }
@@ -500,17 +523,25 @@ if ($method === 'GET' && isset($matches[3]) && $matches[3] !== '') {
     require_role('admin', 'editor', 'viewer');
     $pollId = $matches[3];
     $db     = get_db();
-    $stmt   = $db->prepare('SELECT answer, language FROM responses WHERE poll_id = ?');
+    $stmt   = $db->prepare('SELECT answer, is_free_text, language FROM responses WHERE poll_id = ?');
     $stmt->execute([$pollId]);
     $results           = [];
     $byLanguage        = [];
     $resultsByLanguage = [];
+    $writeIns          = [];
     foreach ($stmt->fetchAll() as $row) {
         $a = $row['answer'];
         $l = $row['language'];
-        $results[$a]                   = ($results[$a] ?? 0) + 1;
-        $byLanguage[$l]                = ($byLanguage[$l] ?? 0) + 1;
-        $resultsByLanguage[$a][$l]     = ($resultsByLanguage[$a][$l] ?? 0) + 1;
+        // Per-language totals count every response, write-ins included.
+        $byLanguage[$l] = ($byLanguage[$l] ?? 0) + 1;
+        if (!empty($row['is_free_text'])) {
+            // Free-text ("Other") write-ins are collected separately so each unique
+            // typed answer does not fragment the fixed-option aggregation.
+            $writeIns[] = $a;
+            continue;
+        }
+        $results[$a]               = ($results[$a] ?? 0) + 1;
+        $resultsByLanguage[$a][$l] = ($resultsByLanguage[$a][$l] ?? 0) + 1;
     }
     // Cast to object so empty maps serialise as {} instead of []
     json_out(200, [
@@ -521,6 +552,7 @@ if ($method === 'GET' && isset($matches[3]) && $matches[3] !== '') {
             fn($inner) => (object) $inner,
             $resultsByLanguage
         ),
+        'writeIns'          => $writeIns,
     ]);
 }
 
@@ -533,21 +565,180 @@ if ($method === 'DELETE' && isset($matches[4]) && $matches[4] !== '') {
     json_out(200, ['status' => 'ok']);
 }
 
-// ---- GET /admin/api-key ----
-if ($method === 'GET' && $path === '/admin/api-key') {
-    require_role('admin');
-    json_out(200, ['key' => get_or_create_api_key()]);
+// ---- GET /admin/apps ----
+if ($method === 'GET' && $path === '/admin/apps') {
+    $session = require_role('admin', 'editor', 'viewer');
+    $db = get_db();
+    $isAdmin = ($session['role'] === 'admin');
+    $rows = $db->query(
+        'SELECT a.id, a.name, a.created_at AS createdAt, a.created_by AS createdBy,
+                k.key_value AS keyValue,
+                GROUP_CONCAT(aa.username SEPARATOR \',\') AS assignedTo
+         FROM apps a
+         LEFT JOIN app_api_keys k ON k.app_id = a.id
+         LEFT JOIN app_assignments aa ON aa.app_id = a.id
+         GROUP BY a.id, a.name, a.created_at, a.created_by, k.key_value
+         ORDER BY a.created_at DESC'
+    )->fetchAll();
+    $out = [];
+    foreach ($rows as $r) {
+        $assigned = $r['assignedTo'] ? explode(',', $r['assignedTo']) : [];
+        if (!$isAdmin && !in_array($session['username'], $assigned, true)) {
+            continue;
+        }
+        $out[] = [
+            'id'        => $r['id'],
+            'name'      => $r['name'],
+            'createdAt' => (int) $r['createdAt'],
+            'createdBy' => $r['createdBy'],
+            'maskedKey' => mask_api_key((string) ($r['keyValue'] ?? '')),
+            'assignedTo' => $assigned,
+        ];
+    }
+    json_out(200, $out);
 }
 
-// ---- POST /admin/api-key/rotate ----
-if ($method === 'POST' && $path === '/admin/api-key/rotate') {
+// ---- POST /admin/apps ----
+if ($method === 'POST' && $path === '/admin/apps') {
+    $session = require_role('admin');
+    $req  = body();
+    $name = trim($req['name'] ?? '');
+    if (mb_strlen($name) < 3 || mb_strlen($name) > 64) {
+        error_out(400, 'Name must be between 3 and 64 characters');
+    }
+    $db = get_db();
+    $exists = $db->prepare('SELECT 1 FROM apps WHERE name = ? LIMIT 1');
+    $exists->execute([$name]);
+    if ($exists->fetchColumn()) {
+        error_out(409, 'App name already in use');
+    }
+    $newId  = generate_app_id();
+    $newKey = generate_api_key();
+    $now    = now_ms();
+    $createdBy = $session['username'] ?? null;
+    $db->beginTransaction();
+    try {
+        $db->prepare('INSERT INTO apps (id, name, created_at, created_by) VALUES (?, ?, ?, ?)')
+           ->execute([$newId, $name, $now, $createdBy]);
+        $db->prepare('INSERT INTO app_api_keys (key_value, app_id, created_at) VALUES (?, ?, ?)')
+           ->execute([$newKey, $newId, $now]);
+        $assignedTo = $req['assignedTo'] ?? [];
+        if (is_array($assignedTo)) {
+            foreach ($assignedTo as $username) {
+                if (!is_string($username) || $username === '') continue;
+                $stmtUser = $db->prepare('SELECT 1 FROM users WHERE username = ? LIMIT 1');
+                $stmtUser->execute([$username]);
+                if ($stmtUser->fetchColumn()) {
+                    $db->prepare('INSERT INTO app_assignments (app_id, username) VALUES (?, ?)')
+                       ->execute([$newId, $username]);
+                }
+            }
+        }
+        $db->commit();
+    } catch (\PDOException $e) {
+        $db->rollBack();
+        throw $e;
+    }
+    error_log('AUDIT: ' . ($createdBy ?? '?') . ' created app ' . $newId . ' (name=' . $name . ')');
+    json_out(200, [
+        'id'        => $newId,
+        'name'      => $name,
+        'createdAt' => $now,
+        'createdBy' => $createdBy,
+        'apiKey'    => $newKey,
+        'assignedTo' => $assignedTo,
+    ]);
+}
+
+// ---- GET /admin/apps/{id}/api-key ----
+if ($method === 'GET' && isset($matches[6]) && $matches[6] !== '') {
     require_role('admin');
-    $db     = get_db();
-    $newKey = 'gp_' . bin2hex(random_bytes(32));
-    $db->exec('DELETE FROM api_keys');
-    $db->prepare('INSERT INTO api_keys (key_value, created_at) VALUES (?, ?)')
-       ->execute([$newKey, now_ms()]);
+    $appId = $matches[6];
+    $db    = get_db();
+    $stmt  = $db->prepare('SELECT key_value FROM app_api_keys WHERE app_id = ? LIMIT 1');
+    $stmt->execute([$appId]);
+    $key = $stmt->fetchColumn();
+    if ($key === false) {
+        error_out(404, 'App not found');
+    }
+    json_out(200, ['key' => $key]);
+}
+
+// ---- POST /admin/apps/{id}/rotate-key ----
+if ($method === 'POST' && isset($matches[7]) && $matches[7] !== '') {
+    $session = require_role('admin');
+    $appId = $matches[7];
+    $db    = get_db();
+    $stmt  = $db->prepare('SELECT 1 FROM apps WHERE id = ? LIMIT 1');
+    $stmt->execute([$appId]);
+    if (!$stmt->fetchColumn()) {
+        error_out(404, 'App not found');
+    }
+    $newKey = generate_api_key();
+    $db->beginTransaction();
+    try {
+        $db->prepare('DELETE FROM app_api_keys WHERE app_id = ?')->execute([$appId]);
+        $db->prepare('INSERT INTO app_api_keys (key_value, app_id, created_at) VALUES (?, ?, ?)')
+           ->execute([$newKey, $appId, now_ms()]);
+        $db->commit();
+    } catch (\PDOException $e) {
+        $db->rollBack();
+        throw $e;
+    }
+    error_log('AUDIT: ' . ($session['username'] ?? '?') . ' rotated API key for app ' . $appId);
     json_out(200, ['key' => $newKey]);
+}
+
+// ---- DELETE /admin/apps/{id} ----
+if ($method === 'DELETE' && isset($matches[8]) && $matches[8] !== '') {
+    $session = require_role('admin');
+    $appId = $matches[8];
+    $db    = get_db();
+    $stmt  = $db->prepare('SELECT 1 FROM apps WHERE id = ? LIMIT 1');
+    $stmt->execute([$appId]);
+    if (!$stmt->fetchColumn()) {
+        error_out(404, 'App not found');
+    }
+    // ON DELETE CASCADE removes the matching app_api_keys row.
+    $db->prepare('DELETE FROM apps WHERE id = ?')->execute([$appId]);
+    error_log('AUDIT: ' . ($session['username'] ?? '?') . ' deleted app ' . $appId);
+    json_out(200, ['status' => 'ok']);
+}
+
+// ---- POST /admin/apps/{id}/assign ----
+if ($method === 'POST' && isset($matches[11]) && $matches[11] !== '') {
+    require_role('admin');
+    $appId = $matches[11];
+    $req   = body();
+    $username = trim($req['username'] ?? '');
+    if ($username === '') {
+        error_out(400, 'Missing username');
+    }
+    $db    = get_db();
+    $stmt  = $db->prepare('SELECT 1 FROM apps WHERE id = ? LIMIT 1');
+    $stmt->execute([$appId]);
+    if (!$stmt->fetchColumn()) {
+        error_out(404, 'App not found');
+    }
+    // Ignore duplicate assignments gracefully
+    $stmt = $db->prepare('SELECT 1 FROM app_assignments WHERE app_id = ? AND username = ? LIMIT 1');
+    $stmt->execute([$appId, $username]);
+    if (!$stmt->fetchColumn()) {
+        $db->prepare('INSERT INTO app_assignments (app_id, username) VALUES (?, ?)')
+           ->execute([$appId, $username]);
+    }
+    json_out(200, ['status' => 'ok']);
+}
+
+// ---- DELETE /admin/apps/{id}/assign/{username} ----
+if ($method === 'DELETE' && isset($matches[9]) && $matches[9] !== '' && isset($matches[10]) && $matches[10] !== '') {
+    require_role('admin');
+    $appId    = $matches[9];
+    $username = $matches[10];
+    $db       = get_db();
+    $db->prepare('DELETE FROM app_assignments WHERE app_id = ? AND username = ?')
+       ->execute([$appId, $username]);
+    json_out(200, ['status' => 'ok']);
 }
 
 // ---- GET /admin/users ----

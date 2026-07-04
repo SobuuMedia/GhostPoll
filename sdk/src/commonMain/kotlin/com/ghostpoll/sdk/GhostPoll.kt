@@ -1,6 +1,8 @@
 package com.ghostpoll.sdk
 
+import com.ghostpoll.sdk.GhostPoll.errorReporter
 import com.ghostpoll.sdk.GhostPoll.init
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Thrown when the server rejects a request with HTTP 401.
@@ -66,6 +68,17 @@ object GhostPoll {
     var dialogColors: GhostPollColors? = null
 
     /**
+     * Optional sink for genuine poll-fetch failures (network / parse / unexpected). The SDK never
+     * shows fetch errors to the user; when this is set, real errors are forwarded here so the host
+     * app can route them into its own crash/analytics pipeline (e.g. CrashWatch, itself gated by the
+     * user's crash-reporting consent).
+     *
+     * [kotlin.coroutines.cancellation.CancellationException] is deliberately never delivered here —
+     * a cancelled composition/coroutine scope is normal lifecycle, not an error.
+     */
+    var errorReporter: ((Throwable) -> Unit)? = null
+
+    /**
      * Initializes the SDK. Call this once before using any other SDK function.
      *
      * On Android, prefer the platform-specific overload that also accepts a
@@ -88,25 +101,32 @@ object GhostPoll {
     }
 
     /**
-     * Returns the first active poll the current user has not yet seen,
-     * or null if there is no active unseen poll or a network error occurs.
+     * Returns the first active poll the current user has not yet seen, or null if there is no active
+     * unseen poll or the fetch fails.
      *
-     * Network errors are suppressed — the poll dialog is best-effort and should
-     * never crash the host app.
+     * All fetch failures are suppressed (returns null) — the poll dialog is best-effort and never
+     * surfaces an error to the user. Genuine failures (network / parse / auth) are forwarded to
+     * [errorReporter] when set; a [kotlin.coroutines.cancellation.CancellationException] from a
+     * cancelled composition is re-thrown (normal lifecycle, not reported).
      *
      * @throws IllegalStateException if [init] has not been called.
-     * @throws GhostPollUnauthorizedException if the server rejects the API key.
      */
     suspend fun fetchActivePoll(): ActivePoll? {
         check(serverUrl.isNotEmpty()) {
             "GhostPoll not initialized. Call GhostPoll.init() first."
         }
-        return runCatching {
+        return try {
             GhostPollSdkClient
                 .fetchActivePolls(serverUrl, language, apiKey)
                 .firstOrNull { !seenPolls.hasSeenPoll(it.id) }
-        }.getOrElse { e ->
-            if (e is GhostPollUnauthorizedException) throw e
+        } catch (cancellation: CancellationException) {
+            // Composition/scope cancellation is normal lifecycle — propagate so the coroutine
+            // actually stops (and Compose can re-launch on the next composition). Never reported.
+            throw cancellation
+        } catch (t: Throwable) {
+            // Best-effort background fetch: forward genuine failures to the host reporter
+            // (e.g. CrashWatch), never to the user, and return null so no dialog appears.
+            errorReporter?.invoke(t)
             null
         }
     }
@@ -117,14 +137,24 @@ object GhostPoll {
      * For single-choice polls [answers] contains one item; for multiple-choice,
      * pass all selected options. The server records one response per answer.
      *
+     * When the poll allows a write-in ("Other") answer, pass the typed text via
+     * [otherText]; it is submitted as an additional free-text response. A null or
+     * blank [otherText] is ignored. Do not include the "Other" label itself in
+     * [answers] — only the fixed options the user selected.
+     *
      * @throws IllegalStateException if [init] has not been called.
      */
-    suspend fun submit(pollId: String, answers: List<String>) {
+    suspend fun submit(pollId: String, answers: List<String>, otherText: String? = null) {
         check(serverUrl.isNotEmpty()) {
             "GhostPoll not initialized. Call GhostPoll.init() first."
         }
         answers.forEach { answer ->
             GhostPollSdkClient.submitResponse(serverUrl, pollId, answer, language, apiKey)
+        }
+        otherText?.trim()?.takeIf { it.isNotEmpty() }?.let { writeIn ->
+            GhostPollSdkClient.submitResponse(
+                serverUrl, pollId, writeIn, language, apiKey, isFreeText = true
+            )
         }
         seenPolls.markAsSeen(pollId)
     }

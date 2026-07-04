@@ -1,6 +1,8 @@
 package com.sobuu.ghostpoll
 
+import com.sobuu.ghostpoll.db.AppApiKeys
 import com.sobuu.ghostpoll.db.AppUsers
+import com.sobuu.ghostpoll.db.Apps
 import com.sobuu.ghostpoll.db.DatabaseFactory
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
@@ -38,6 +40,9 @@ class ApplicationTest {
     // Infrastructure helpers
     // -----------------------------------------------------------------------
 
+    /** A valid API key seeded into every test DB, for the public (SDK) endpoints. */
+    private val testApiKey = "gp_" + "a".repeat(64)
+
     /**
      * Runs [block] inside a [testApplication] with an in-memory SQLite
      * database and the full server configuration installed.
@@ -58,6 +63,18 @@ class ApplicationTest {
                     it[AppUsers.role] = "admin"
                     it[createdAt] = System.currentTimeMillis()
                 }
+                // Seed an app + API key so the public (SDK) endpoints accept requests.
+                val newAppId = java.util.UUID.randomUUID().toString()
+                Apps.insert {
+                    it[Apps.id] = newAppId
+                    it[Apps.name] = "test-app"
+                    it[Apps.createdAt] = System.currentTimeMillis()
+                }
+                AppApiKeys.insert {
+                    it[AppApiKeys.keyValue] = testApiKey
+                    it[AppApiKeys.appId] = newAppId
+                    it[AppApiKeys.createdAt] = System.currentTimeMillis()
+                }
             }
             configureServer()
         }
@@ -70,6 +87,10 @@ class ApplicationTest {
      */
     private fun ApplicationTestBuilder.jsonClient() = createClient {
         install(ContentNegotiation) { json() }
+        install(io.ktor.client.plugins.DefaultRequest) {
+            // Public (SDK) endpoints require a valid API key; admin endpoints ignore it.
+            header("X-GhostPoll-Key", testApiKey)
+        }
     }
 
     /** Logs in as admin and returns the session token. */
@@ -173,14 +194,14 @@ class ApplicationTest {
 
     @Test
     fun `GET polls returns empty list when no polls exist`() = withTestApp {
-        val resp = client.get("/polls")
+        val resp = jsonClient().get("/polls")
         assertEquals(HttpStatusCode.OK, resp.status)
         assertEquals("[]", resp.bodyAsText().trim())
     }
 
     @Test
     fun `GET polls with unsupported lang returns 400`() = withTestApp {
-        val resp = client.get("/polls?lang=xx")
+        val resp = jsonClient().get("/polls?lang=xx")
         assertEquals(HttpStatusCode.BadRequest, resp.status)
     }
 
@@ -188,7 +209,7 @@ class ApplicationTest {
     fun `GET polls with valid lang filter returns matching polls`() = withTestApp {
         val token = loginAsAdmin()
         createTestPoll(token)
-        val resp = client.get("/polls?lang=en")
+        val resp = jsonClient().get("/polls?lang=en")
         assertEquals(HttpStatusCode.OK, resp.status)
         val polls = Json.decodeFromString<List<Poll>>(resp.bodyAsText())
         assertTrue(polls.isNotEmpty())
@@ -199,7 +220,7 @@ class ApplicationTest {
     fun `GET polls with lang filter that has no match returns empty list`() = withTestApp {
         val token = loginAsAdmin()
         createTestPoll(token) // English-only poll
-        val resp = client.get("/polls?lang=ja")
+        val resp = jsonClient().get("/polls?lang=ja")
         assertEquals(HttpStatusCode.OK, resp.status)
         val polls = Json.decodeFromString<List<Poll>>(resp.bodyAsText())
         assertTrue(polls.all { it.translations.isEmpty() })
@@ -510,6 +531,84 @@ class ApplicationTest {
     }
 
     // -----------------------------------------------------------------------
+    // Write-in ("Other") option
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `poll defaults to allowOther false`() = withTestApp {
+        val token = loginAsAdmin()
+        val pollId = createTestPoll(token)
+        val resp = jsonClient().get("/admin/polls") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        val polls = Json.decodeFromString<List<Poll>>(resp.bodyAsText())
+        assertEquals(false, polls.first { it.id == pollId }.allowOther)
+    }
+
+    @Test
+    fun `POST admin polls with allowOther true persists and is returned`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    translations = listOf(
+                        PollTranslation("en", "Best language?", listOf("Kotlin", "Swift"))
+                    ),
+                    duration = 24,
+                    scheduledAt = System.currentTimeMillis(),
+                    allowOther = true
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.OK, resp.status)
+        val created = Json.decodeFromString<Poll>(resp.bodyAsText())
+        assertTrue(created.allowOther)
+
+        // And it survives a round-trip through the public listing.
+        val listResp = jsonClient().get("/polls")
+        val polls = Json.decodeFromString<List<Poll>>(listResp.bodyAsText())
+        assertTrue(polls.first { it.id == created.id }.allowOther)
+    }
+
+    @Test
+    fun `write-in responses are bucketed into writeIns and excluded from results`() = withTestApp {
+        val token = loginAsAdmin()
+        val pollId = createTestPoll(token) // options Red, Blue
+
+        // Two fixed votes for Red, plus two free-text write-ins.
+        repeat(2) {
+            jsonClient().post("/polls/$pollId/responses") {
+                contentType(ContentType.Application.Json)
+                setBody(PollResponse(pollId, "Red", "en"))
+            }
+        }
+        jsonClient().post("/polls/$pollId/responses") {
+            contentType(ContentType.Application.Json)
+            setBody(PollResponse(pollId, "Green", "en", isFreeText = true))
+        }
+        jsonClient().post("/polls/$pollId/responses") {
+            contentType(ContentType.Application.Json)
+            setBody(PollResponse(pollId, "Yellow", "en", isFreeText = true))
+        }
+
+        val resp = jsonClient().get("/admin/polls/$pollId/results") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        val results = Json.decodeFromString<PollResults>(resp.bodyAsText())
+        // Fixed option counted normally.
+        assertEquals(2, results.results["Red"])
+        // Free-text answers do NOT appear as their own result buckets.
+        assertNull(results.results["Green"])
+        assertNull(results.results["Yellow"])
+        // They are collected as write-ins.
+        assertEquals(2, results.writeIns.size)
+        assertContains(results.writeIns, "Green")
+        assertContains(results.writeIns, "Yellow")
+    }
+
+    // -----------------------------------------------------------------------
     // Security headers
     // -----------------------------------------------------------------------
 
@@ -703,5 +802,32 @@ class ApplicationTest {
     @Test
     fun `getSession returns null for unknown token`() {
         assertNull(getSession("unknown-token"))
+    }
+
+    // -----------------------------------------------------------------------
+    // maskApiKey tests
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `maskApiKey blocks all but last 4 chars`() {
+        val masked = maskApiKey("gp_abc123def4567890")
+        assertTrue(masked.endsWith("7890"))
+        assertEquals(masked.length, "gp_abc123def4567890".length)
+        assertTrue(masked.substring(0, masked.length - 4).all { it == '•' })
+    }
+
+    @Test
+    fun `maskApiKey returns key as-is when 4 chars or shorter`() {
+        assertEquals("abcd", maskApiKey("abcd"))
+        assertEquals("ab", maskApiKey("ab"))
+        assertEquals("", maskApiKey(""))
+    }
+
+    @Test
+    fun `maskApiKey produces bullet prefix for 5-char key`() {
+        val masked = maskApiKey("12345")
+        assertEquals(5, masked.length)
+        assertEquals("5", masked.last().toString())
+        assertTrue(masked.first() == '•')
     }
 }

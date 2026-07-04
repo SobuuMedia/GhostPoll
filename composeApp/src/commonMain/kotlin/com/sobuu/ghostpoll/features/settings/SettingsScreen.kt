@@ -25,9 +25,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,12 +42,6 @@ import com.sobuu.ghostpoll.reloadPage
 import com.sobuu.ghostpoll.ui.AppCard
 import com.sobuu.ghostpoll.ui.AppHeader
 import ghostpoll.composeapp.generated.resources.Res
-import ghostpoll.composeapp.generated.resources.api_key_copied
-import ghostpoll.composeapp.generated.resources.api_key_copy
-import ghostpoll.composeapp.generated.resources.api_key_rotate
-import ghostpoll.composeapp.generated.resources.api_key_rotate_confirm
-import ghostpoll.composeapp.generated.resources.api_key_rotate_title
-import ghostpoll.composeapp.generated.resources.cancel
 import ghostpoll.composeapp.generated.resources.dev_options
 import ghostpoll.composeapp.generated.resources.dev_options_label
 import ghostpoll.composeapp.generated.resources.duration_1d
@@ -57,8 +49,6 @@ import ghostpoll.composeapp.generated.resources.duration_1h
 import ghostpoll.composeapp.generated.resources.duration_1w
 import ghostpoll.composeapp.generated.resources.duration_3d
 import ghostpoll.composeapp.generated.resources.duration_6h
-import ghostpoll.composeapp.generated.resources.error_load_api_key
-import ghostpoll.composeapp.generated.resources.error_rotate_api_key
 import ghostpoll.composeapp.generated.resources.flag_ar
 import ghostpoll.composeapp.generated.resources.flag_de
 import ghostpoll.composeapp.generated.resources.flag_en
@@ -81,12 +71,8 @@ import ghostpoll.composeapp.generated.resources.lang_ja
 import ghostpoll.composeapp.generated.resources.lang_ko
 import ghostpoll.composeapp.generated.resources.lang_pt
 import ghostpoll.composeapp.generated.resources.lang_zh
-import ghostpoll.composeapp.generated.resources.loading
 import ghostpoll.composeapp.generated.resources.multiple_choice
-import ghostpoll.composeapp.generated.resources.rotate
 import ghostpoll.composeapp.generated.resources.settings
-import ghostpoll.composeapp.generated.resources.settings_api_key
-import ghostpoll.composeapp.generated.resources.settings_api_key_hint
 import ghostpoll.composeapp.generated.resources.settings_appearance
 import ghostpoll.composeapp.generated.resources.settings_compact_mode
 import ghostpoll.composeapp.generated.resources.settings_compact_mode_hint
@@ -164,13 +150,6 @@ fun SettingsScreen(
             subtitle = stringResource(Res.string.settings_subtitle),
             onMenuClick = onMenuClick.takeIf { !isWide }
         )
-
-        var showRotateDialog by remember { mutableStateOf(false) }
-        var copied by remember { mutableStateOf(false) }
-
-        LaunchedEffect(Unit) {
-            viewModel.loadApiKey()
-        }
 
         Column(
             modifier = Modifier.padding(24.dp),
@@ -390,97 +369,6 @@ fun SettingsScreen(
                 }
             }
 
-            // API Key card
-            AppCard {
-                Text(
-                    text = stringResource(Res.string.settings_api_key),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-                Text(
-                    text = stringResource(Res.string.settings_api_key_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-                when {
-                    viewModel.isLoadingKey -> {
-                        Text(
-                            text = stringResource(Res.string.loading),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    viewModel.keyError != null -> {
-                        Text(
-                            text = stringResource(
-                                if (viewModel.keyError is ApiKeyError.Load) Res.string.error_load_api_key
-                                else Res.string.error_rotate_api_key
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-
-                    viewModel.apiKey != null -> {
-                        val key = viewModel.apiKey!!
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "${key.take(8)}…${key.takeLast(8)}",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-                                ),
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable {
-                                            // Copy to clipboard would need platform-specific impl
-                                            copied = true
-                                        }
-                                        .pointerHoverIcon(PointerIcon.Hand)
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = if (copied) stringResource(Res.string.api_key_copied)
-                                        else stringResource(Res.string.api_key_copy),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .border(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.error.copy(alpha = 0.5f),
-                                            RoundedCornerShape(6.dp)
-                                        )
-                                        .clickable { showRotateDialog = true }
-                                        .pointerHoverIcon(PointerIcon.Hand)
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.api_key_rotate),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             if (IS_DEV_MODE) {
                 AppCard {
                     val amber = Color(0xFFF59E0B)
@@ -514,46 +402,6 @@ fun SettingsScreen(
                     )
                 }
             }
-        }
-
-        if (showRotateDialog) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showRotateDialog = false },
-                title = {
-                    Text(
-                        stringResource(Res.string.api_key_rotate_title),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                },
-                text = {
-                    Text(
-                        stringResource(Res.string.api_key_rotate_confirm),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            viewModel.rotateApiKey()
-                            showRotateDialog = false
-                            copied = false
-                        }
-                    ) {
-                        Text(
-                            stringResource(Res.string.rotate),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showRotateDialog = false }) {
-                        Text(
-                            stringResource(Res.string.cancel),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                }
-            )
         }
     }
 }

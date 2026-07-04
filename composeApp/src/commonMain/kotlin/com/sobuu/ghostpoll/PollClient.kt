@@ -43,6 +43,8 @@ data class Poll(
     val status: String,
     /** Whether respondents can select multiple answers. */
     val multipleChoice: Boolean = true,
+    /** Whether respondents may add a free-text ("Other") write-in answer. */
+    val allowOther: Boolean = false,
     /** Unix epoch milliseconds when the poll was created. */
     val createdAt: Long = 0,
     /** Unix epoch milliseconds when the poll finished. */
@@ -67,7 +69,9 @@ data class CreatePollRequest(
     val translations: List<PollTranslation>,
     val duration: Int = 24,
     val scheduledAt: Long,
-    val multipleChoice: Boolean = true
+    val multipleChoice: Boolean = true,
+    /** Whether respondents may add a free-text ("Other") write-in answer. */
+    val allowOther: Boolean = false
 )
 
 /** Aggregated vote counts for a poll, with optional per-language breakdown. */
@@ -79,14 +83,17 @@ data class PollResults(
     /** Total responses per language code (e.g. "en" → 142). */
     val byLanguage: Map<String, Int> = emptyMap(),
     /** For each option text: how many respondents in each language chose it. */
-    val resultsByLanguage: Map<String, Map<String, Int>> = emptyMap()
+    val resultsByLanguage: Map<String, Map<String, Int>> = emptyMap(),
+    /** Free-text ("Other") write-in answers, one entry per submission. */
+    val writeIns: List<String> = emptyList()
 )
 
 @Serializable
 private data class SubmitResponseRequest(
     val pollId: String,
     val answer: String,
-    val language: String = "en"
+    val language: String = "en",
+    val isFreeText: Boolean = false
 )
 
 /** Thrown when the server returns a non-2xx status. */
@@ -99,9 +106,35 @@ class InvalidCredentialsException : Exception("Invalid credentials")
 @Serializable
 private data class ErrorBody(val error: String)
 
-/** The project API key returned by the admin endpoints. */
+/** An app's API key returned by the admin reveal/rotate endpoints. */
 @Serializable
 data class ApiKeyResponse(val key: String)
+
+/** App row with its API key masked for display. */
+@Serializable
+data class AppWithMaskedKey(
+    val id: String,
+    val name: String,
+    val createdAt: Long,
+    val createdBy: String? = null,
+    val maskedKey: String,
+    val assignedTo: List<String> = emptyList()
+)
+
+/** App row with its full plaintext API key — returned only on create. */
+@Serializable
+data class AppWithKey(
+    val id: String,
+    val name: String,
+    val createdAt: Long,
+    val createdBy: String? = null,
+    val apiKey: String,
+    val assignedTo: List<String> = emptyList()
+)
+
+/** Payload for creating a new app. */
+@Serializable
+data class CreateAppRequest(val name: String, val assignedTo: List<String> = emptyList())
 
 /** A user account in the admin dashboard. */
 @Serializable
@@ -150,7 +183,7 @@ object PollClient {
     // -----------------------------------------------------------------------
 
     /** Active server backend. Change this constant to switch backends. */
-    val ACTIVE_BACKEND = ServerBackend.KTOR
+    val ACTIVE_BACKEND = ServerBackend.PHP
 
     /** URL used when ACTIVE_BACKEND == ServerBackend.KTOR (local or Docker). */
     private const val KTOR_BASE_URL = "http://localhost:9000"
@@ -309,11 +342,11 @@ object PollClient {
     }
 
     /**
-     * Fetches the project API key (admin endpoint).
+     * Lists all registered apps with their masked API keys (admin endpoint).
      * Requires a valid [token].
      */
-    suspend fun getApiKey(): ApiKeyResponse {
-        val response = client.get("$BASE_URL/admin/api-key") {
+    suspend fun listApps(): List<AppWithMaskedKey> {
+        val response = client.get("$BASE_URL/admin/apps") {
             header(HttpHeaders.Authorization, "Bearer $token")
         }
         checkStatus(response)
@@ -321,17 +354,90 @@ object PollClient {
     }
 
     /**
-     * Rotates the project API key (admin endpoint).
+     * Creates a new app and issues its first API key (admin endpoint).
      * Requires a valid [token].
      *
-     * @return [ApiKeyResponse] containing the newly generated key.
+     * @param name Unique name for the app (3-64 characters).
+     * @return [AppWithKey] containing the full plaintext API key.
      */
-    suspend fun rotateApiKey(): ApiKeyResponse {
-        val response = client.post("$BASE_URL/admin/api-key/rotate") {
+    suspend fun createApp(name: String, assignedTo: List<String> = emptyList()): AppWithKey {
+        val response = client.post("$BASE_URL/admin/apps") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(CreateAppRequest(name, assignedTo))
+        }
+        checkStatus(response)
+        return response.body()
+    }
+
+    /**
+     * Reveals the full API key for a specific app (admin endpoint).
+     * Requires a valid [token].
+     *
+     * @param appId UUID of the app.
+     * @return [ApiKeyResponse] containing the plaintext key.
+     */
+    suspend fun revealAppKey(appId: String): ApiKeyResponse {
+        val response = client.get("$BASE_URL/admin/apps/$appId/api-key") {
             header(HttpHeaders.Authorization, "Bearer $token")
         }
         checkStatus(response)
         return response.body()
+    }
+
+    /**
+     * Rotates the API key for a specific app (admin endpoint).
+     * Requires a valid [token].
+     *
+     * @param appId UUID of the app.
+     * @return [ApiKeyResponse] containing the newly generated key.
+     */
+    suspend fun rotateAppKey(appId: String): ApiKeyResponse {
+        val response = client.post("$BASE_URL/admin/apps/$appId/rotate-key") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        checkStatus(response)
+        return response.body()
+    }
+
+    /**
+     * Deletes an app and its API key (admin endpoint).
+     * Requires a valid [token].
+     *
+     * @param appId UUID of the app to delete.
+     */
+    suspend fun deleteApp(appId: String) {
+        val response = client.delete("$BASE_URL/admin/apps/$appId") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        checkStatus(response)
+    }
+
+    @Serializable
+    private data class AssignRequest(val username: String)
+
+    /**
+     * Assigns a user to an app (admin only).
+     * Requires a valid [token].
+     */
+    suspend fun assignApp(appId: String, username: String) {
+        val response = client.post("$BASE_URL/admin/apps/$appId/assign") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(AssignRequest(username))
+        }
+        checkStatus(response)
+    }
+
+    /**
+     * Unassigns a user from an app (admin only).
+     * Requires a valid [token].
+     */
+    suspend fun unassignApp(appId: String, username: String) {
+        val response = client.delete("$BASE_URL/admin/apps/$appId/assign/$username") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        checkStatus(response)
     }
 
     /**

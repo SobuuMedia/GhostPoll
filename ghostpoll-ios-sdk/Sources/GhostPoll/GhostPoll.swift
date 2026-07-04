@@ -7,9 +7,20 @@ private struct ServerPoll: Decodable {
     let translations: [ServerTranslation]
     let status: String
     let multipleChoice: Bool
+    let allowOther: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, translations, status, multipleChoice
+        case id, translations, status, multipleChoice, allowOther
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        translations = try c.decode([ServerTranslation].self, forKey: .translations)
+        status = try c.decode(String.self, forKey: .status)
+        // Default when the server omits the field (older/self-hosted backends).
+        multipleChoice = try c.decodeIfPresent(Bool.self, forKey: .multipleChoice) ?? true
+        allowOther = try c.decodeIfPresent(Bool.self, forKey: .allowOther) ?? false
     }
 }
 
@@ -23,6 +34,7 @@ private struct SubmitRequest: Encodable {
     let pollId: String
     let answer: String
     let language: String
+    let isFreeText: Bool
 }
 
 // MARK: - Error type
@@ -134,12 +146,21 @@ public actor GhostPoll {
     ///
     /// For single-choice polls `answers` contains one item; for multiple-choice,
     /// pass all selected options. The server records one response per answer.
-    public func submit(pollId: String, answers: [String]) async throws {
+    ///
+    /// When the poll allows a write-in ("Other") answer, pass the typed text via
+    /// `otherText`; it is submitted as an additional free-text response. A `nil` or
+    /// blank `otherText` is ignored. Do not include the "Other" label itself in
+    /// `answers` — only the fixed options the user selected.
+    public func submit(pollId: String, answers: [String], otherText: String? = nil) async throws {
         guard !serverUrl.isEmpty else {
             throw GhostPollError.notInitialized
         }
         for answer in answers {
             try await submitAnswer(pollId: pollId, answer: answer)
+        }
+        if let writeIn = otherText?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !writeIn.isEmpty {
+            try await submitAnswer(pollId: pollId, answer: writeIn, isFreeText: true)
         }
         seenPolls.markAsSeen(pollId)
     }
@@ -166,7 +187,7 @@ public actor GhostPoll {
         return try JSONDecoder().decode([ServerPoll].self, from: data)
     }
 
-    private func submitAnswer(pollId: String, answer: String) async throws {
+    private func submitAnswer(pollId: String, answer: String, isFreeText: Bool = false) async throws {
         guard let url = URL(string: "\(serverUrl)/polls/\(pollId)/responses") else {
             return
         }
@@ -177,7 +198,7 @@ public actor GhostPoll {
             request.setValue(key, forHTTPHeaderField: "X-GhostPoll-Key")
         }
         request.httpBody = try JSONEncoder().encode(
-            SubmitRequest(pollId: pollId, answer: answer, language: language)
+            SubmitRequest(pollId: pollId, answer: answer, language: language, isFreeText: isFreeText)
         )
         let (_, response) = try await URLSession.shared.data(for: request)
         if let http = response as? HTTPURLResponse {
@@ -205,7 +226,8 @@ public actor GhostPoll {
             id: serverPoll.id,
             question: t.question,
             options: t.options,
-            multipleChoice: serverPoll.multipleChoice
+            multipleChoice: serverPoll.multipleChoice,
+            allowOther: serverPoll.allowOther
         )
     }
 

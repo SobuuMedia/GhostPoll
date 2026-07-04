@@ -37,6 +37,7 @@ import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.app_name
 import ghostpoll.composeapp.generated.resources.favicon
 import ghostpoll.composeapp.generated.resources.logout
+import ghostpoll.composeapp.generated.resources.nav_apps
 import ghostpoll.composeapp.generated.resources.nav_archive
 import ghostpoll.composeapp.generated.resources.nav_dashboard
 import ghostpoll.composeapp.generated.resources.nav_settings
@@ -54,9 +55,16 @@ private data class NavItem(
 private val navItems = listOf(
     NavItem("home", Res.string.nav_dashboard, IconDashboard),
     NavItem("users", Res.string.nav_users, IconUsers),
+    NavItem("apps", Res.string.nav_apps, IconKey),
     NavItem("archive", Res.string.nav_archive, IconArchive),
     NavItem("settings", Res.string.nav_settings, IconSettings)
 )
+
+private fun filteredNavItems(role: String?): List<NavItem> {
+    return navItems.filter { item ->
+        item.route != "apps" || role == "admin"
+    }
+}
 
 @Composable
 fun AppSidebar(
@@ -102,7 +110,7 @@ fun AppSidebar(
         }
 
         // ── Nav items ────────────────────────────────────────────────────────
-        navItems.forEach { item ->
+        filteredNavItems(currentUser.role).forEach { item ->
             val isActive = currentRoute.contains(item.route)
             SidebarNavItem(
                 icon = item.icon,

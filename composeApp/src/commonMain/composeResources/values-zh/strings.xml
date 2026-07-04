@@ -66,21 +66,66 @@
     <string name="per_page">每页</string>
     <string name="page_of">%1$s / %2$s</string>
 
+    <!-- Sidebar -->
+    <string name="nav_dashboard">仪表板</string>
+    <string name="nav_users">用户</string>
+    <string name="nav_apps">应用</string>
+    <string name="nav_archive">归档</string>
+    <string name="nav_settings">设置</string>
+
     <!-- Settings -->
     <string name="settings">设置</string>
     <string name="settings_language">仪表板语言</string>
     <string name="settings_appearance">外观</string>
     <string name="settings_dark_mode">深色模式</string>
     <string name="settings_dark_mode_hint">更改将自动保存在您的浏览器中</string>
-    <string name="settings_api_key">API 密钥</string>
-    <string name="settings_api_key_hint">在 SDK 中使用此密钥，以便与您的 GhostPoll 服务器进行身份验证。</string>
-    <string name="api_key_copy">复制</string>
-    <string name="api_key_copied">已复制！</string>
-    <string name="api_key_rotate">轮换密钥…</string>
-    <string name="api_key_rotate_title">轮换 API 密钥？</string>
-    <string name="api_key_rotate_confirm">这将使您当前的密钥失效。使用旧密钥的 SDK 在更新之前将停止工作。</string>
-    <string name="error_load_api_key">无法加载 API 密钥</string>
-    <string name="error_rotate_api_key">无法轮换 API 密钥</string>
+
+    <!-- Users -->
+    <string name="users_title">用户</string>
+    <string name="users_members_count">%1$s 位成员</string>
+    <string name="invite_user">邀请用户</string>
+    <string name="invite_user_dialog_title">邀请用户</string>
+    <string name="role">角色</string>
+    <string name="delete_user_title">删除用户</string>
+    <string name="delete_user_confirm">您确定要删除"%1$s"吗？</string>
+    <string name="error_generic">发生错误</string>
+    <string name="error_failed_load_users">无法加载用户</string>
+    <string name="error_failed_create_user">无法创建用户</string>
+    <string name="error_failed_delete_user">无法删除用户</string>
+    <string name="joined_date">于 %1$s 加入</string>
+    <string name="name_header">姓名</string>
+    <string name="email_header">邮箱</string>
+    <string name="role_header">角色</string>
+    <string name="status_header">状态</string>
+
+    <!-- Apps -->
+    <string name="apps_title">应用</string>
+    <string name="apps_subtitle">管理与您的 GhostPoll 服务器通信的应用。</string>
+    <string name="apps_create">创建应用</string>
+    <string name="apps_create_dialog_title">创建新应用</string>
+    <string name="apps_create_dialog_name">应用名称</string>
+    <string name="apps_create_dialog_name_hint">3–64 个字符，必须唯一</string>
+    <string name="apps_create_dialog_submit">创建</string>
+    <string name="apps_create_success">应用已创建。现在复制密钥 — 这是唯一显示完整密钥的地方。</string>
+    <string name="apps_empty_title">暂无应用</string>
+    <string name="apps_empty_subtitle">创建您的第一个应用以获取 API 密钥。</string>
+    <string name="apps_row_created_by">由 %1$s 于 %2$s 创建</string>
+    <string name="apps_row_rotate">轮换密钥</string>
+    <string name="apps_row_rotate_confirm">这将使当前密钥失效。使用它的 SDK 客户端必须更新。是否继续？</string>
+    <string name="apps_row_delete">删除应用</string>
+    <string name="apps_row_delete_confirm">永久删除此应用及其密钥？使用它的 SDK 客户端将停止工作。</string>
+    <string name="apps_error_load">无法加载应用。请重试。</string>
+    <string name="apps_error_create_duplicate">已存在同名应用。</string>
+    <string name="apps_error_create_invalid">名称必须在 3 到 64 个字符之间。</string>
+    <string name="apps_error_generic">出现问题。请重试。</string>
+    <string name="apps_key_copied">已复制</string>
+    <string name="apps_copy">复制</string>
+    <string name="apps_assign">分配用户</string>
+    <string name="apps_assign_dialog_title">分配用户到 %1$s</string>
+    <string name="apps_assign_dialog_submit">保存</string>
+    <string name="apps_assigned_none">未分配用户</string>
+    <string name="apps_assigned_users">已分配给 %1$s</string>
+    <string name="apps_assign_create_label">分配用户（可选）</string>
 
     <!-- Developer options -->
     <string name="dev_options">开发者选项</string>
@@ -127,4 +172,8 @@
     <string name="lang_ko">韩语</string>
     <string name="lang_ar">阿拉伯语</string>
     <string name="lang_hi">印地语</string>
+    <string name="allow_other_label">允许自填答案</string>
+    <string name="allow_other_hint">添加一个"其他"选项，让受访者可以填写自己的答案</string>
+    <string name="results_other">其他（自填）</string>
+    <string name="results_write_ins">自填答案</string>
 </resources>

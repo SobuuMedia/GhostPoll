@@ -33,7 +33,8 @@ internal class GhostPollDialogFragment : DialogFragment() {
                 id = args.getString(ARG_ID)!!,
                 question = args.getString(ARG_QUESTION)!!,
                 options = args.getStringArray(ARG_OPTIONS)!!.toList(),
-                multipleChoice = args.getBoolean(ARG_MULTIPLE_CHOICE)
+                multipleChoice = args.getBoolean(ARG_MULTIPLE_CHOICE),
+                allowOther = args.getBoolean(ARG_ALLOW_OTHER)
             )
             val scope = rememberCoroutineScope()
 
@@ -51,9 +52,9 @@ internal class GhostPollDialogFragment : DialogFragment() {
                     GhostPoll.seenPolls.markAsSeen(poll.id)
                     dismissAllowingStateLoss()
                 },
-                onSubmit = { answers ->
+                onSubmit = { answers, otherText ->
                     scope.launch {
-                        GhostPoll.submit(poll.id, answers)
+                        GhostPoll.submit(poll.id, answers, otherText)
                         withContext(Dispatchers.Main) { dismissAllowingStateLoss() }
                     }
                 }
@@ -79,6 +80,7 @@ internal class GhostPollDialogFragment : DialogFragment() {
         private const val ARG_QUESTION = "question"
         private const val ARG_OPTIONS = "options"
         private const val ARG_MULTIPLE_CHOICE = "multipleChoice"
+        private const val ARG_ALLOW_OTHER = "allowOther"
 
         fun newInstance(poll: ActivePoll) = GhostPollDialogFragment().apply {
             arguments = Bundle().apply {
@@ -86,6 +88,7 @@ internal class GhostPollDialogFragment : DialogFragment() {
                 putString(ARG_QUESTION, poll.question)
                 putStringArray(ARG_OPTIONS, poll.options.toTypedArray())
                 putBoolean(ARG_MULTIPLE_CHOICE, poll.multipleChoice)
+                putBoolean(ARG_ALLOW_OTHER, poll.allowOther)
             }
         }
     }

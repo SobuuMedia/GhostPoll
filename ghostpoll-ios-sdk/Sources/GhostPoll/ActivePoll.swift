@@ -11,4 +11,21 @@ public struct ActivePoll: Identifiable, Sendable {
     public let options: [String]
     /// When `true` the user may select multiple options; when `false` only one.
     public let multipleChoice: Bool
+    /// When `true`, the poll shows an "Other" option where the user can type a
+    /// free-text write-in answer in addition to the fixed ``options``.
+    public let allowOther: Bool
+
+    public init(
+        id: String,
+        question: String,
+        options: [String],
+        multipleChoice: Bool,
+        allowOther: Bool = false
+    ) {
+        self.id = id
+        self.question = question
+        self.options = options
+        self.multipleChoice = multipleChoice
+        self.allowOther = allowOther
+    }
 }

@@ -66,21 +66,66 @@
     <string name="per_page">件/ページ</string>
     <string name="page_of">%1$s / %2$s</string>
 
+    <!-- Sidebar -->
+    <string name="nav_dashboard">ダッシュボード</string>
+    <string name="nav_users">ユーザー</string>
+    <string name="nav_apps">アプリ</string>
+    <string name="nav_archive">アーカイブ</string>
+    <string name="nav_settings">設定</string>
+
     <!-- Settings -->
     <string name="settings">設定</string>
     <string name="settings_language">ダッシュボードの言語</string>
     <string name="settings_appearance">外観</string>
     <string name="settings_dark_mode">ダークモード</string>
     <string name="settings_dark_mode_hint">変更はブラウザに自動保存されます</string>
-    <string name="settings_api_key">APIキー</string>
-    <string name="settings_api_key_hint">GhostPollサーバーへの認証に、SDKでこのキーを使用してください。</string>
-    <string name="api_key_copy">コピー</string>
-    <string name="api_key_copied">コピーしました！</string>
-    <string name="api_key_rotate">キーをローテート…</string>
-    <string name="api_key_rotate_title">APIキーをローテートしますか？</string>
-    <string name="api_key_rotate_confirm">現在のキーが無効になります。古いキーを使用しているSDKは更新されるまで動作しなくなります。</string>
-    <string name="error_load_api_key">APIキーを読み込めませんでした</string>
-    <string name="error_rotate_api_key">APIキーをローテートできませんでした</string>
+
+    <!-- Users -->
+    <string name="users_title">ユーザー</string>
+    <string name="users_members_count">%1$s人のメンバー</string>
+    <string name="invite_user">ユーザーを招待</string>
+    <string name="invite_user_dialog_title">ユーザーを招待</string>
+    <string name="role">役割</string>
+    <string name="delete_user_title">ユーザーを削除</string>
+    <string name="delete_user_confirm">"%1$s"を削除してもよろしいですか？</string>
+    <string name="error_generic">エラーが発生しました</string>
+    <string name="error_failed_load_users">ユーザーの読み込みに失敗しました</string>
+    <string name="error_failed_create_user">ユーザーの作成に失敗しました</string>
+    <string name="error_failed_delete_user">ユーザーの削除に失敗しました</string>
+    <string name="joined_date">%1$sに参加</string>
+    <string name="name_header">名前</string>
+    <string name="email_header">メール</string>
+    <string name="role_header">役割</string>
+    <string name="status_header">ステータス</string>
+
+    <!-- Apps -->
+    <string name="apps_title">アプリ</string>
+    <string name="apps_subtitle">GhostPollサーバーと通信するアプリを管理します。</string>
+    <string name="apps_create">アプリを作成</string>
+    <string name="apps_create_dialog_title">新しいアプリを作成</string>
+    <string name="apps_create_dialog_name">アプリ名</string>
+    <string name="apps_create_dialog_name_hint">3〜64文字、一意である必要があります</string>
+    <string name="apps_create_dialog_submit">作成</string>
+    <string name="apps_create_success">アプリが作成されました。今すぐキーをコピーしてください — 完全な形で表示される唯一の場所です。</string>
+    <string name="apps_empty_title">アプリがありません</string>
+    <string name="apps_empty_subtitle">APIキーを発行するために最初のアプリを作成してください。</string>
+    <string name="apps_row_created_by">%2$sに%1$sが作成</string>
+    <string name="apps_row_rotate">キーをローテート</string>
+    <string name="apps_row_rotate_confirm">これにより現在のキーが無効になります。これを使用しているSDKクライアントは更新する必要があります。続行しますか？</string>
+    <string name="apps_row_delete">アプリを削除</string>
+    <string name="apps_row_delete_confirm">このアプリとそのキーを完全に削除しますか？これを使用しているSDKクライアントは動作しなくなります。</string>
+    <string name="apps_error_load">アプリを読み込めませんでした。もう一度お試しください。</string>
+    <string name="apps_error_create_duplicate">同じ名前のアプリが既に存在します。</string>
+    <string name="apps_error_create_invalid">名は3〜64文字である必要があります。</string>
+    <string name="apps_error_generic">エラーが発生しました。もう一度お試しください。</string>
+    <string name="apps_key_copied">コピーしました</string>
+    <string name="apps_copy">コピー</string>
+    <string name="apps_assign">ユーザーを割り当て</string>
+    <string name="apps_assign_dialog_title">%1$sにユーザーを割り当て</string>
+    <string name="apps_assign_dialog_submit">保存</string>
+    <string name="apps_assigned_none">割り当てられたユーザーはいません</string>
+    <string name="apps_assigned_users">%1$sに割り当て済み</string>
+    <string name="apps_assign_create_label">ユーザーを割り当て（任意）</string>
 
     <!-- Developer options -->
     <string name="dev_options">開発者オプション</string>
@@ -127,4 +172,8 @@
     <string name="lang_ko">韓国語</string>
     <string name="lang_ar">アラビア語</string>
     <string name="lang_hi">ヒンディー語</string>
+    <string name="allow_other_label">自由記入の回答を許可</string>
+    <string name="allow_other_hint">回答者が自分の答えを入力できる「その他」オプションを追加します</string>
+    <string name="results_other">その他（自由記入）</string>
+    <string name="results_write_ins">自由記入の回答</string>
 </resources>

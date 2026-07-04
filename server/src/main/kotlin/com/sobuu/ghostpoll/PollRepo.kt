@@ -35,6 +35,7 @@ object PollRepo {
         scheduledAt: Long,
         translations: List<PollTranslation>,
         multipleChoice: Boolean,
+        allowOther: Boolean,
         createdAt: Long,
         finishedAt: Long?,
         archivedAt: Long?,
@@ -66,6 +67,7 @@ object PollRepo {
             expiresAt,
             status,
             multipleChoice,
+            allowOther,
             createdAt,
             effectiveFinishedAt,
             archivedAt,
@@ -109,6 +111,7 @@ object PollRepo {
                 scheduledAt = pollRow[Polls.scheduledAt],
                 translations = translations,
                 multipleChoice = pollRow[Polls.multipleChoice],
+                allowOther = pollRow[Polls.allowOther],
                 createdAt = pollRow[Polls.createdAt],
                 finishedAt = pollRow[Polls.finishedAt],
                 archivedAt = pollRow[Polls.archivedAt],
@@ -133,6 +136,7 @@ object PollRepo {
             it[Polls.duration] = request.duration
             it[Polls.scheduledAt] = request.scheduledAt
             it[Polls.multipleChoice] = request.multipleChoice
+            it[Polls.allowOther] = request.allowOther
             it[Polls.createdAt] = now
             it[Polls.createdBy] = createdBy
         }
@@ -150,6 +154,7 @@ object PollRepo {
             request.scheduledAt,
             request.translations,
             request.multipleChoice,
+            request.allowOther,
             now,
             null,
             null,
@@ -167,6 +172,7 @@ object PollRepo {
         Responses.insert {
             it[pollId] = response.pollId
             it[answer] = response.answer
+            it[isFreeText] = response.isFreeText
             it[language] = response.language
             it[timestamp] = System.currentTimeMillis()
         }
@@ -186,19 +192,25 @@ object PollRepo {
             .where { Responses.pollId eq pollId }
             .toList()
 
-        val results = rows.groupBy { it[Responses.answer] }
+        // Free-text ("Other") write-ins are collected separately so each unique typed
+        // answer does not fragment the fixed-option aggregation.
+        val (writeInRows, fixedRows) = rows.partition { it[Responses.isFreeText] }
+        val writeIns = writeInRows.map { it[Responses.answer] }
+
+        val results = fixedRows.groupBy { it[Responses.answer] }
             .mapValues { it.value.size }
 
+        // Per-language totals still count every response, write-ins included.
         val byLanguage = rows.groupBy { it[Responses.language] }
             .mapValues { it.value.size }
 
-        val resultsByLanguage = rows.groupBy { it[Responses.answer] }
+        val resultsByLanguage = fixedRows.groupBy { it[Responses.answer] }
             .mapValues { (_, answerRows) ->
                 answerRows.groupBy { it[Responses.language] }
                     .mapValues { it.value.size }
             }
 
-        PollResults(pollId, results, byLanguage, resultsByLanguage)
+        PollResults(pollId, results, byLanguage, resultsByLanguage, writeIns)
     }
 
     /**
@@ -257,6 +269,7 @@ object PollRepo {
                     scheduledAt = pollRow[Polls.scheduledAt],
                     translations = translations,
                     multipleChoice = pollRow[Polls.multipleChoice],
+                    allowOther = pollRow[Polls.allowOther],
                     createdAt = pollRow[Polls.createdAt],
                     finishedAt = pollRow[Polls.finishedAt],
                     archivedAt = pollRow[Polls.archivedAt],

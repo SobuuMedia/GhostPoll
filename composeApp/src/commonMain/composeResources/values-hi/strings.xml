@@ -66,21 +66,66 @@
     <string name="per_page">प्रति पृष्ठ</string>
     <string name="page_of">%1$s / %2$s</string>
 
+    <!-- Sidebar -->
+    <string name="nav_dashboard">डैशबोर्ड</string>
+    <string name="nav_users">उपयोगकर्ता</string>
+    <string name="nav_apps">ऐप्स</string>
+    <string name="nav_archive">संग्रह</string>
+    <string name="nav_settings">सेटिंग्स</string>
+
     <!-- Settings -->
     <string name="settings">सेटिंग्स</string>
     <string name="settings_language">डैशबोर्ड भाषा</string>
     <string name="settings_appearance">स्वरूप</string>
     <string name="settings_dark_mode">डार्क मोड</string>
     <string name="settings_dark_mode_hint">परिवर्तन आपके ब्राउज़र में स्वचालित रूप से सहेजे जाते हैं</string>
-    <string name="settings_api_key">API की</string>
-    <string name="settings_api_key_hint">अपने GhostPoll सर्वर से प्रमाणीकरण के लिए SDK में यह की उपयोग करें।</string>
-    <string name="api_key_copy">कॉपी करें</string>
-    <string name="api_key_copied">कॉपी हो गया!</string>
-    <string name="api_key_rotate">की रोटेट करें…</string>
-    <string name="api_key_rotate_title">API की रोटेट करें?</string>
-    <string name="api_key_rotate_confirm">इससे आपकी वर्तमान की अमान्य हो जाएगी। पुरानी की उपयोग करने वाला कोई भी SDK अपडेट होने तक काम करना बंद कर देगा।</string>
-    <string name="error_load_api_key">API की लोड नहीं हो सकी</string>
-    <string name="error_rotate_api_key">API की रोटेट नहीं हो सकी</string>
+
+    <!-- Users -->
+    <string name="users_title">उपयोगकर्ता</string>
+    <string name="users_members_count">%1$s सदस्य</string>
+    <string name="invite_user">उपयोगकर्ता आमंत्रित करें</string>
+    <string name="invite_user_dialog_title">उपयोगकर्ता आमंत्रित करें</string>
+    <string name="role">भूमिका</string>
+    <string name="delete_user_title">उपयोगकर्ता हटाएं</string>
+    <string name="delete_user_confirm">क्या आप वाकई "%1$s" को हटाना चाहते हैं?</string>
+    <string name="error_generic">एक त्रुटि हुई</string>
+    <string name="error_failed_load_users">उपयोगकर्ता लोड करने में विफल</string>
+    <string name="error_failed_create_user">उपयोगकर्ता बनाने में विफल</string>
+    <string name="error_failed_delete_user">उपयोगकर्ता हटाने में विफल</string>
+    <string name="joined_date">%1$s को शामिल हुए</string>
+    <string name="name_header">नाम</string>
+    <string name="email_header">ईमेल</string>
+    <string name="role_header">भूमिका</string>
+    <string name="status_header">स्थिति</string>
+
+    <!-- Apps -->
+    <string name="apps_title">ऐप्स</string>
+    <string name="apps_subtitle">उन ऐप्स को प्रबंधित करें जो आपके GhostPoll सर्वर से बात करते हैं।</string>
+    <string name="apps_create">ऐप बनाएं</string>
+    <string name="apps_create_dialog_title">नया ऐप बनाएं</string>
+    <string name="apps_create_dialog_name">ऐप का नाम</string>
+    <string name="apps_create_dialog_name_hint">3–64 अक्षर, अद्वितीय होना चाहिए</string>
+    <string name="apps_create_dialog_submit">बनाएं</string>
+    <string name="apps_create_success">ऐप बनाया गया। अभी कुंजी की प्रतिलिपि बनाएं — यह एकमात्र जगह है जहां इसे पूर्ण दिखाया जाता है।</string>
+    <string name="apps_empty_title">कोई ऐप नहीं</string>
+    <string name="apps_empty_subtitle">API कुंजी जारी करने के लिए अपना पहला ऐप बनाएं।</string>
+    <string name="apps_row_created_by">%1$s द्वारा %2$s को बनाया गया</string>
+    <string name="apps_row_rotate">कुंजी घुमाएं</string>
+    <string name="apps_row_rotate_confirm">यह वर्तमान कुंजी को अमान्य कर देगा। इसका उपयोग करने वाले SDK क्लाइंट को अपडेट करना होगा। जारी रखें?</string>
+    <string name="apps_row_delete">ऐप हटाएं</string>
+    <string name="apps_row_delete_confirm">इस ऐप और उसकी कुंजी को स्थायी रूप से हटाएं? इसका उपयोग करने वाले SDK क्लाइंट काम करना बंद कर देंगे।</string>
+    <string name="apps_error_load">ऐप्स लोड नहीं हो सके। कृपया पुनः प्रयास करें।</string>
+    <string name="apps_error_create_duplicate">उस नाम का ऐप पहले से मौजूद है।</string>
+    <string name="apps_error_create_invalid">नाम 3 से 64 अक्षरों के बीच होना चाहिए।</string>
+    <string name="apps_error_generic">कुछ गलत हो गया। कृपया पुनः प्रयास करें।</string>
+    <string name="apps_key_copied">कॉपी किया गया</string>
+    <string name="apps_copy">कॉपी करें</string>
+    <string name="apps_assign">उपयोगकर्ता असाइन करें</string>
+    <string name="apps_assign_dialog_title">%1$s को उपयोगकर्ता असाइन करें</string>
+    <string name="apps_assign_dialog_submit">सहेजें</string>
+    <string name="apps_assigned_none">कोई उपयोगकर्ता असाइन नहीं किया गया</string>
+    <string name="apps_assigned_users">%1$s को असाइन किया गया</string>
+    <string name="apps_assign_create_label">उपयोगकर्ता असाइन करें (वैकल्पिक)</string>
 
     <!-- Developer options -->
     <string name="dev_options">डेवलपर विकल्प</string>
@@ -127,4 +172,8 @@
     <string name="lang_ko">कोरियाई</string>
     <string name="lang_ar">अरबी</string>
     <string name="lang_hi">हिंदी</string>
+    <string name="allow_other_label">स्वयं लिखित उत्तर की अनुमति दें</string>
+    <string name="allow_other_hint">एक "अन्य" विकल्प जोड़ता है जहाँ उत्तरदाता अपना उत्तर लिख सकते हैं</string>
+    <string name="results_other">अन्य (स्वयं लिखित)</string>
+    <string name="results_write_ins">स्वयं लिखित उत्तर</string>
 </resources>

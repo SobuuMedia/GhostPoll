@@ -98,12 +98,14 @@ final class GhostPollViewController: UIViewController {
                 }
                 self?.dismiss(animated: true)
             },
-            onSubmit: { [weak self] answers in
+            onSubmit: { [weak self] answers, otherText in
                 guard let id = self?.poll.id else {
                     return
                 }
                 Task {
-                    try? await GhostPoll.shared.submit(pollId: id, answers: answers)
+                    try? await GhostPoll.shared.submit(
+                        pollId: id, answers: answers, otherText: otherText
+                    )
                     await MainActor.run {
                         self?.dismiss(animated: true)
                     }

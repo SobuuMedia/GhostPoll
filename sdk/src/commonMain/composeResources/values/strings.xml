@@ -2,4 +2,6 @@
 <resources>
     <string name="done">Done</string>
     <string name="cancel">Cancel</string>
+    <string name="other">Other</string>
+    <string name="other_hint">Type your answer</string>
 </resources>

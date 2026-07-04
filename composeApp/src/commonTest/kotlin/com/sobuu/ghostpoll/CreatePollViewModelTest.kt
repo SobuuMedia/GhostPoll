@@ -177,6 +177,25 @@ class CreatePollViewModelTest {
     }
 
     // -----------------------------------------------------------------------
+    // Write-in ("Other") toggle
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `allowOther defaults to false`() {
+        val vm = CreatePollViewModel()
+        assertEquals(false, vm.state.allowOther)
+    }
+
+    @Test
+    fun `onAllowOtherChanged toggles the allowOther flag`() {
+        val vm = CreatePollViewModel()
+        vm.onAllowOtherChanged(true)
+        assertTrue(vm.state.allowOther)
+        vm.onAllowOtherChanged(false)
+        assertEquals(false, vm.state.allowOther)
+    }
+
+    // -----------------------------------------------------------------------
     // Publish validation (synchronous error path)
     // -----------------------------------------------------------------------
 

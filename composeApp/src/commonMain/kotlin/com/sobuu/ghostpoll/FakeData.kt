@@ -182,7 +182,8 @@ object FakeData {
                     scheduledAt = t - 8 * DAY_MS,
                     expiresAt = t - DAY_MS,
                     status = "finished",
-                    multipleChoice = false
+                    multipleChoice = false,
+                    allowOther = true
                 ),
                 Poll(
                     id = "sim-f02",
@@ -297,6 +298,12 @@ object FakeData {
                 "Training workshop" to mapOf("en" to 57),
                 "Retiro anual" to mapOf("pt" to 15),
                 "Workshop de formação" to mapOf("pt" to 26)
+            ),
+            writeIns = listOf(
+                "Volunteering day",
+                "Game night",
+                "Cooking class",
+                "Escape room"
             )
         ),
 

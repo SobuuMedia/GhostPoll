@@ -45,7 +45,8 @@ internal object GhostPollSdkClient {
         val id: String,
         val translations: List<ServerTranslation>,
         val status: String,
-        val multipleChoice: Boolean = true
+        val multipleChoice: Boolean = true,
+        val allowOther: Boolean = false
     )
 
     @Serializable
@@ -59,7 +60,8 @@ internal object GhostPollSdkClient {
     private data class SubmitRequest(
         val pollId: String,
         val answer: String,
-        val language: String
+        val language: String,
+        val isFreeText: Boolean = false
     )
 
     /**
@@ -94,7 +96,8 @@ internal object GhostPollSdkClient {
                     id = poll.id,
                     question = translation.question,
                     options = translation.options,
-                    multipleChoice = poll.multipleChoice
+                    multipleChoice = poll.multipleChoice,
+                    allowOther = poll.allowOther
                 )
             }
     }
@@ -109,12 +112,13 @@ internal object GhostPollSdkClient {
         pollId: String,
         answer: String,
         language: String,
-        apiKey: String? = null
+        apiKey: String? = null,
+        isFreeText: Boolean = false
     ) {
         val response = client.post("$serverUrl/polls/$pollId/responses") {
             contentType(ContentType.Application.Json)
             apiKey?.let { header("X-GhostPoll-Key", it) }
-            setBody(SubmitRequest(pollId, answer, language))
+            setBody(SubmitRequest(pollId, answer, language, isFreeText))
         }
         if (response.status == HttpStatusCode.Unauthorized) {
             throw GhostPollUnauthorizedException(

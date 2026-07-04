@@ -28,15 +28,33 @@ object DatabaseFactory {
     ) {
         Database.connect(url, driver = "org.sqlite.JDBC")
         transaction {
-            SchemaUtils.create(Polls, PollTranslations, Responses, ApiKeys, AppUsers)
+            // Hard cutover: drop the old single-key table if present. Existing SDK consumers
+            // will receive 401 until the admin creates new apps via the dashboard.
+            // See MIGRATION_APPS.md.
+            val droppedLegacy = try {
+                exec("DROP TABLE IF EXISTS api_keys")
+                true
+            } catch (_: Exception) {
+                false
+            }
+
+            SchemaUtils.create(
+                Polls,
+                PollTranslations,
+                Responses,
+                Apps,
+                AppApiKeys,
+                AppAssignments,
+                AppUsers
+            )
             migratePollsTable()
 
-            // Seed one API key on first startup if none exists yet.
-            if (ApiKeys.selectAll().count() == 0L) {
-                ApiKeys.insert {
-                    it[keyValue] = generateApiKey()
-                    it[createdAt] = System.currentTimeMillis()
-                }
+            if (droppedLegacy) {
+                exec("SELECT 1") // no-op to keep the transaction tidy if the DROP succeeded
+                println(
+                    "Migrated to multi-app schema. Old single-key dropped — " +
+                            "create at least one App via the admin UI."
+                )
             }
 
             // Seed admin user from environment variables on first startup.
@@ -69,6 +87,27 @@ object DatabaseFactory {
             exec("ALTER TABLE polls ADD COLUMN finished_at INTEGER")
             exec("ALTER TABLE polls ADD COLUMN archived_at INTEGER")
             exec("ALTER TABLE polls ADD COLUMN created_by TEXT")
+        }
+
+        // Write-in ("Other") support: an allow-flag on polls and a marker on responses.
+        val hasAllowOther = try {
+            exec("SELECT allow_other FROM polls LIMIT 1")
+            true
+        } catch (_: Exception) {
+            false
+        }
+        if (!hasAllowOther) {
+            exec("ALTER TABLE polls ADD COLUMN allow_other INTEGER DEFAULT 0")
+        }
+
+        val hasIsFreeText = try {
+            exec("SELECT is_free_text FROM responses LIMIT 1")
+            true
+        } catch (_: Exception) {
+            false
+        }
+        if (!hasIsFreeText) {
+            exec("ALTER TABLE responses ADD COLUMN is_free_text INTEGER DEFAULT 0")
         }
     }
 

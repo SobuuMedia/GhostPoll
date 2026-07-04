@@ -3,6 +3,7 @@ package com.ghostpoll.sdk
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -10,6 +11,9 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -34,6 +38,7 @@ class GhostPollTest {
         GhostPoll.serverUrl = ""
         GhostPoll.language = "en"
         GhostPoll.seenPolls = FakeSeenPollsStore()
+        GhostPoll.errorReporter = null
         GhostPollSdkClient.resetClient()
     }
 
@@ -166,6 +171,44 @@ class GhostPollTest {
     }
 
     @Test
+    fun fetchActivePoll_rethrowsCancellationException() = runTest {
+        // A cancelled composition/scope must propagate — never be swallowed as a "failed fetch".
+        GhostPoll.init("http://test")
+        GhostPollSdkClient.client =
+            mockClientThrowing(CancellationException("scope left the composition"))
+        assertFailsWith<CancellationException> {
+            GhostPoll.fetchActivePoll()
+        }
+    }
+
+    @Test
+    fun fetchActivePoll_reportsGenuineErrorToReporter() = runTest {
+        // Real failures (network/parse) are reported to the host reporter (e.g. CrashWatch) but
+        // still return null so nothing surfaces to the user.
+        GhostPoll.init("http://test")
+        val reported = mutableListOf<Throwable>()
+        GhostPoll.errorReporter = { reported.add(it) }
+        GhostPollSdkClient.client = mockClientThrowing(RuntimeException("boom"))
+        val result = GhostPoll.fetchActivePoll()
+        assertNull(result)
+        assertEquals(1, reported.size)
+        assertEquals("boom", reported.first().message)
+    }
+
+    @Test
+    fun fetchActivePoll_doesNotReportCancellationToReporter() = runTest {
+        // Cancellation is normal lifecycle, not an error — it must not be reported to CrashWatch.
+        GhostPoll.init("http://test")
+        val reported = mutableListOf<Throwable>()
+        GhostPoll.errorReporter = { reported.add(it) }
+        GhostPollSdkClient.client = mockClientThrowing(CancellationException("cancel"))
+        assertFailsWith<CancellationException> {
+            GhostPoll.fetchActivePoll()
+        }
+        assertTrue(reported.isEmpty())
+    }
+
+    @Test
     fun fetchActivePoll_mapsOptionsCorrectly() = runTest {
         GhostPoll.init("http://test")
         GhostPollSdkClient.client = mockClientWith(
@@ -242,6 +285,37 @@ class GhostPollTest {
         GhostPoll.submit("poll-1", emptyList())
         assertTrue(fakeStore.hasSeenPoll("poll-1"))
         assertEquals(0, urls.size)
+    }
+
+    @Test
+    fun submit_sendsWriteInAsFreeTextResponse() = runTest {
+        GhostPoll.init("http://test")
+        val bodies = mutableListOf<kotlinx.serialization.json.JsonObject>()
+        GhostPollSdkClient.client = HttpClient(MockEngine { request ->
+            val bytes = request.body.toByteArray()
+            bodies.add(Json.parseToJsonElement(bytes.decodeToString()).jsonObject)
+            respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        // One fixed option plus a write-in "Other" answer.
+        GhostPoll.submit("poll-1", listOf("A"), otherText = "My own answer")
+        assertEquals(2, bodies.size)
+        val fixed = bodies.first { it["answer"]?.jsonPrimitive?.content == "A" }
+        val writeIn = bodies.first { it["answer"]?.jsonPrimitive?.content == "My own answer" }
+        // Default false is omitted from JSON, so the fixed answer must not be true.
+        assertTrue(fixed["isFreeText"]?.jsonPrimitive?.content?.toBoolean() != true)
+        assertEquals(true, writeIn["isFreeText"]?.jsonPrimitive?.content?.toBoolean())
+    }
+
+    @Test
+    fun submit_ignoresBlankOtherText() = runTest {
+        GhostPoll.init("http://test")
+        val urls = mutableListOf<String>()
+        GhostPollSdkClient.client = mockCapturingClient(urls)
+        GhostPoll.submit("poll-1", listOf("A"), otherText = "   ")
+        // Blank write-in is not submitted; only the fixed answer.
+        assertEquals(1, urls.size)
     }
 
     // -------------------------------------------------------------------------

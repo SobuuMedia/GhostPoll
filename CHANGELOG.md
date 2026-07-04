@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Write-in ("Other") poll option** — polls can now offer a free-text answer.
+    - **Admin dashboard** — a per-poll "Allow write-in answer" toggle on the create-poll
+      screen; results show an aggregated "Other" bar plus the list of individual typed answers.
+    - **SDK dialog** (KMP + Swift) — when enabled, the poll dialog shows an "Other" row with an
+      inline text field on every platform (Android, iOS, wasm/JS, desktop).
+    - **API** — `Poll`/`CreatePollRequest` gain `allowOther`; vote submissions gain `isFreeText`;
+      `PollResults` gains `writeIns` (the collected free-text answers). SDK bumped to `0.2.0`.
+    - **Database** — additive columns `polls.allow_other` and `responses.is_free_text` on both the
+      Ktor (SQLite/Postgres) and PHP (MySQL) backends. See `MIGRATION_WRITEIN.md`.
+
+---
+
 ## [1.0.0] — 2025-04-01
 
 ### Added

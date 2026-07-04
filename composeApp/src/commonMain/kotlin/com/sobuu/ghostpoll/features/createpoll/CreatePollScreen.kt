@@ -28,6 +28,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -53,6 +54,8 @@ import com.sobuu.ghostpoll.ui.IconGlobe
 import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.add_language
 import ghostpoll.composeapp.generated.resources.add_option
+import ghostpoll.composeapp.generated.resources.allow_other_hint
+import ghostpoll.composeapp.generated.resources.allow_other_label
 import ghostpoll.composeapp.generated.resources.answer_options_label
 import ghostpoll.composeapp.generated.resources.answer_style
 import ghostpoll.composeapp.generated.resources.base_label
@@ -562,6 +565,36 @@ fun CreatePollScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Write-in ("Other") toggle — adds a free-text option for respondents.
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(Res.string.allow_other_label).uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(Res.string.allow_other_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Switch(
+                            checked = viewModel.state.allowOther,
+                            onCheckedChange = { viewModel.onAllowOtherChanged(it) },
+                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                        )
                     }
                 }
 

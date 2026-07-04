@@ -214,6 +214,26 @@ class GhostPollSdkClientTest {
         assertEquals("GET", capturedMethod)
     }
 
+    @Test
+    fun fetchActivePolls_mapsAllowOtherTrue() = runTest {
+        setupMockEngine(
+            """[{"id":"p1","translations":[{"language":"en","question":"Q","options":["A","B"]}],
+               "status":"active","multipleChoice":false,"allowOther":true}]"""
+        )
+        val result = GhostPollSdkClient.fetchActivePolls("http://test", "en")
+        assertTrue(result[0].allowOther)
+    }
+
+    @Test
+    fun fetchActivePolls_defaultsAllowOtherFalseWhenAbsent() = runTest {
+        setupMockEngine(
+            """[{"id":"p1","translations":[{"language":"en","question":"Q","options":["A","B"]}],
+               "status":"active","multipleChoice":false}]"""
+        )
+        val result = GhostPollSdkClient.fetchActivePolls("http://test", "en")
+        assertFalse(result[0].allowOther)
+    }
+
     // -------------------------------------------------------------------------
     // submitResponse — request shape
     // -------------------------------------------------------------------------
@@ -254,13 +274,41 @@ class GhostPollSdkClientTest {
         assertEquals("poll-99", body["pollId"]?.jsonPrimitive?.content)
         assertEquals("Option C", body["answer"]?.jsonPrimitive?.content)
         assertEquals("fr", body["language"]?.jsonPrimitive?.content)
+        // Fixed-option answers are not free-text write-ins. The default value is
+        // omitted from the JSON by kotlinx.serialization, so it must not be true.
+        assertTrue(body["isFreeText"]?.jsonPrimitive?.content?.toBoolean() != true)
+    }
+
+    @Test
+    fun submitResponse_sendsIsFreeTextTrueForWriteIn() = runTest {
+        var bodyJson: kotlinx.serialization.json.JsonObject? = null
+        GhostPollSdkClient.client = HttpClient(MockEngine { request ->
+            val bodyBytes = request.body.toByteArray()
+            bodyJson = Json.parseToJsonElement(bodyBytes.decodeToString()).jsonObject
+            respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        GhostPollSdkClient.submitResponse(
+            "http://test",
+            "poll-99",
+            "My own answer",
+            "en",
+            isFreeText = true
+        )
+        val body = checkNotNull(bodyJson)
+        assertEquals("My own answer", body["answer"]?.jsonPrimitive?.content)
+        assertTrue(body["isFreeText"]?.jsonPrimitive?.content?.toBoolean() == true)
     }
 
     @Test
     fun submitResponse_sendsContentTypeApplicationJson() = runTest {
         var capturedContentType = ""
         GhostPollSdkClient.client = HttpClient(MockEngine { request ->
-            capturedContentType = request.headers[HttpHeaders.ContentType] ?: ""
+            // For outgoing requests the body's Content-Type lives on the OutgoingContent,
+            // not in request.headers, so read it from request.body.contentType.
+            capturedContentType = request.body.contentType?.toString()
+                ?: request.headers[HttpHeaders.ContentType] ?: ""
             respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
         }) {
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
