@@ -17,5 +17,10 @@ data class ActivePoll(
      * When true, the poll shows an "Other" option where the user can type a
      * free-text write-in answer in addition to the fixed [options].
      */
-    val allowOther: Boolean = false
+    val allowOther: Boolean = false,
+    /**
+     * Custom label for the "Other" write-in option in the user's language.
+     * When null/blank, consumers fall back to their own localized "Other" text.
+     */
+    val otherLabel: String? = null
 )

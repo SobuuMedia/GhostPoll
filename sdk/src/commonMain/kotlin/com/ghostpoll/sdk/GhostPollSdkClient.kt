@@ -53,7 +53,8 @@ internal object GhostPollSdkClient {
     private data class ServerTranslation(
         val language: String,
         val question: String,
-        val options: List<String>
+        val options: List<String>,
+        val otherLabel: String? = null
     )
 
     @Serializable
@@ -97,7 +98,8 @@ internal object GhostPollSdkClient {
                     question = translation.question,
                     options = translation.options,
                     multipleChoice = poll.multipleChoice,
-                    allowOther = poll.allowOther
+                    allowOther = poll.allowOther,
+                    otherLabel = translation.otherLabel
                 )
             }
     }

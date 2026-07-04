@@ -175,5 +175,9 @@
     <string name="allow_other_label">Permitir respuesta libre</string>
     <string name="allow_other_hint">Agrega una opción "Otro" donde los encuestados pueden escribir su propia respuesta</string>
     <string name="results_other">Otro (respuesta libre)</string>
+    <string name="other">Otro</string>
+    <string name="other_field_info_title">Opción abierta</string>
+    <string name="other_field_info">Esto añade a tu encuesta una opción adicional en la que las personas que respondan pueden escribir su propia respuesta. El texto que introduzcas aquí es la etiqueta que se mostrará para esa opción; si lo dejas en blanco, se usará "Otro" de forma predeterminada.</string>
+    <string name="got_it">Entendido</string>
     <string name="results_write_ins">Respuestas libres</string>
 </resources>

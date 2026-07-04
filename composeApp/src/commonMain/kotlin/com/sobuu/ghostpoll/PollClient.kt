@@ -26,7 +26,13 @@ import kotlinx.serialization.Serializable
 
 /** A single language variant of a poll question and its answer options. */
 @Serializable
-data class PollTranslation(val language: String, val question: String, val options: List<String>)
+data class PollTranslation(
+    val language: String,
+    val question: String,
+    val options: List<String>,
+    /** Optional custom label for the "Other" write-in option; null falls back to the localized default. */
+    val otherLabel: String? = null
+)
 
 /** Full poll object as returned by the API. */
 @Serializable

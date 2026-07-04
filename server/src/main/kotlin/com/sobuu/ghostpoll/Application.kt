@@ -50,7 +50,13 @@ data class PollTranslation(
     /** The poll question, 1–500 characters. */
     val question: String,
     /** Answer options, between 2 and 10 items, each 1–200 characters. */
-    val options: List<String>
+    val options: List<String>,
+    /**
+     * Optional custom label for the "Other" write-in option in this language.
+     * When null/blank, clients fall back to their own localized "Other" text.
+     * At most 200 characters.
+     */
+    val otherLabel: String? = null
 )
 
 /** Full poll object returned by the API. */
@@ -895,6 +901,7 @@ fun validateCreatePollRequest(request: CreatePollRequest): String? {
             if (opt.isBlank()) return "Option text cannot be empty"
             if (opt.length > 200) return "Option must be at most 200 characters"
         }
+        if ((t.otherLabel?.length ?: 0) > 200) return "Other label must be at most 200 characters"
     }
     return null
 }

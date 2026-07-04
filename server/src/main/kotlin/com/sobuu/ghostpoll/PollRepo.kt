@@ -102,7 +102,8 @@ object PollRepo {
                 PollTranslation(
                     language = it[PollTranslations.language],
                     question = it[PollTranslations.question],
-                    options = Json.decodeFromString(it[PollTranslations.options])
+                    options = Json.decodeFromString(it[PollTranslations.options]),
+                    otherLabel = it[PollTranslations.otherLabel]
                 )
             }
             buildPoll(
@@ -146,6 +147,7 @@ object PollRepo {
                 it[language] = translation.language
                 it[question] = translation.question
                 it[options] = Json.encodeToString(translation.options)
+                it[otherLabel] = translation.otherLabel?.takeIf { label -> label.isNotBlank() }
             }
         }
         buildPoll(
@@ -260,7 +262,8 @@ object PollRepo {
                         PollTranslation(
                             language = it[PollTranslations.language],
                             question = it[PollTranslations.question],
-                            options = Json.decodeFromString(it[PollTranslations.options])
+                            options = Json.decodeFromString(it[PollTranslations.options]),
+                            otherLabel = it[PollTranslations.otherLabel]
                         )
                     }
                 buildPoll(

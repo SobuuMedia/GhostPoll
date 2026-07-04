@@ -573,6 +573,52 @@ class ApplicationTest {
     }
 
     @Test
+    fun `translation otherLabel defaults to null`() = withTestApp {
+        val token = loginAsAdmin()
+        val pollId = createTestPoll(token)
+        val resp = jsonClient().get("/admin/polls") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        val polls = Json.decodeFromString<List<Poll>>(resp.bodyAsText())
+        assertNull(polls.first { it.id == pollId }.translations.first().otherLabel)
+    }
+
+    @Test
+    fun `POST admin polls persists per-language otherLabel and returns it`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    translations = listOf(
+                        PollTranslation(
+                            "en",
+                            "Best language?",
+                            listOf("Kotlin", "Swift"),
+                            otherLabel = "Something else"
+                        )
+                    ),
+                    duration = 24,
+                    scheduledAt = System.currentTimeMillis(),
+                    allowOther = true
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.OK, resp.status)
+        val created = Json.decodeFromString<Poll>(resp.bodyAsText())
+        assertEquals("Something else", created.translations.first().otherLabel)
+
+        // And it survives a round-trip through the public listing.
+        val listResp = jsonClient().get("/polls")
+        val polls = Json.decodeFromString<List<Poll>>(listResp.bodyAsText())
+        assertEquals(
+            "Something else",
+            polls.first { it.id == created.id }.translations.first().otherLabel
+        )
+    }
+
+    @Test
     fun `write-in responses are bucketed into writeIns and excluded from results`() = withTestApp {
         val token = loginAsAdmin()
         val pollId = createTestPoll(token) // options Red, Blue

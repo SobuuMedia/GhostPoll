@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.sobuu.ghostpoll.IS_DEV_MODE
 import com.sobuu.ghostpoll.reloadPage
@@ -443,7 +444,8 @@ private fun LanguageChip(code: String, isSelected: Boolean, onClick: () -> Unit)
                 }
             ),
             contentDescription = null,
-            modifier = Modifier.size(width = 20.dp, height = 14.dp).clip(RoundedCornerShape(2.dp))
+            modifier = Modifier.size(width = 20.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)),
+            contentScale = ContentScale.FillBounds
         )
         Text(
             text = languageName(code),

@@ -21,7 +21,8 @@ function get_db(): PDO {
                 duration       INT          NOT NULL DEFAULT 24,
                 scheduled_at   BIGINT       NOT NULL,
                 multiple_choice TINYINT(1)  NOT NULL DEFAULT 1,
-                allow_other    TINYINT(1)   NOT NULL DEFAULT 0
+                allow_other    TINYINT(1)   NOT NULL DEFAULT 0,
+                created_by     VARCHAR(64)  NULL
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
         );
         $pdo->exec(
@@ -31,6 +32,7 @@ function get_db(): PDO {
                 language    VARCHAR(10)  NOT NULL,
                 question    TEXT         NOT NULL,
                 options_json TEXT        NOT NULL,
+                other_label TEXT         NULL,
                 CONSTRAINT fk_pt_poll FOREIGN KEY (poll_id) REFERENCES polls(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
         );
@@ -64,7 +66,9 @@ function get_db(): PDO {
         // See MIGRATION.md for the manual upgrade path if IF NOT EXISTS is unsupported.
         try {
             $pdo->exec('ALTER TABLE polls ADD COLUMN IF NOT EXISTS allow_other TINYINT(1) NOT NULL DEFAULT 0');
+            $pdo->exec('ALTER TABLE polls ADD COLUMN IF NOT EXISTS created_by VARCHAR(64) NULL');
             $pdo->exec('ALTER TABLE responses ADD COLUMN IF NOT EXISTS is_free_text TINYINT(1) NOT NULL DEFAULT 0');
+            $pdo->exec('ALTER TABLE poll_translations ADD COLUMN IF NOT EXISTS other_label TEXT NULL');
         } catch (\PDOException $e) {
             // IF NOT EXISTS may not be available on older MySQL; ignore (fresh installs already have it).
         }

@@ -175,5 +175,9 @@
     <string name="allow_other_label">自由記入の回答を許可</string>
     <string name="allow_other_hint">回答者が自分の答えを入力できる「その他」オプションを追加します</string>
     <string name="results_other">その他（自由記入）</string>
+    <string name="other">その他</string>
+    <string name="other_field_info_title">自由記述の選択肢</string>
+    <string name="other_field_info">アンケートに選択肢を1つ追加します。これを選んだ回答者は自分で回答を入力できます。ここに入力したテキストはその選択肢のラベルとして表示されます。空欄のままにすると、既定で「その他」と表示されます。</string>
+    <string name="got_it">了解</string>
     <string name="results_write_ins">自由記入の回答</string>
 </resources>

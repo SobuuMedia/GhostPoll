@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS polls (
     duration       INT          NOT NULL DEFAULT 24,
     scheduled_at   BIGINT       NOT NULL,
     multiple_choice TINYINT(1)  NOT NULL DEFAULT 1,
-    allow_other    TINYINT(1)   NOT NULL DEFAULT 0
+    allow_other    TINYINT(1)   NOT NULL DEFAULT 0,
+    created_by     VARCHAR(64)  NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS poll_translations (
@@ -15,6 +16,7 @@ CREATE TABLE IF NOT EXISTS poll_translations (
     language    VARCHAR(10)  NOT NULL,
     question    TEXT         NOT NULL,
     options_json TEXT        NOT NULL,
+    other_label TEXT         NULL,
     CONSTRAINT fk_pt_poll FOREIGN KEY (poll_id) REFERENCES polls(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

@@ -7,12 +7,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sobuu.ghostpoll.ApiException
 import com.sobuu.ghostpoll.ArchiveStore
 import com.sobuu.ghostpoll.FakeData
 import com.sobuu.ghostpoll.Poll
 import com.sobuu.ghostpoll.PollClient
 import com.sobuu.ghostpoll.PollResults
+import com.sobuu.ghostpoll.SessionManager
 import com.sobuu.ghostpoll.SimulationConfig
+import com.sobuu.ghostpoll.TokenStorage
+import com.sobuu.ghostpoll.TokenStorageGateway
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -24,7 +28,10 @@ sealed class TimeLabel {
     data class Left(val amount: String) : TimeLabel()
 }
 
-class HomeViewModel : ViewModel() {
+class HomeViewModel(
+    private val fetchPolls: suspend () -> List<Poll> = { PollClient.fetchAdminPolls() },
+    private val tokenStorage: TokenStorage = TokenStorageGateway,
+) : ViewModel() {
 
     var polls by mutableStateOf<List<Poll>>(emptyList())
     var isLoading by mutableStateOf(false)
@@ -68,7 +75,7 @@ class HomeViewModel : ViewModel() {
                     results.clear()
                     results.putAll(FakeData.results)  // Map<String, PollResults>
                 } else {
-                    polls = PollClient.fetchAdminPolls()
+                    polls = fetchPolls()
                     results.clear()
                     polls.filter { it.status != "scheduled" }.forEach { poll ->
                         launch {
@@ -78,6 +85,15 @@ class HomeViewModel : ViewModel() {
                             }
                         }
                     }
+                }
+            } catch (e: ApiException) {
+                if (e.statusCode == 401) {
+                    // Session expired — clear the token and signal App to log out.
+                    tokenStorage.clear()
+                    PollClient.clearToken()
+                    SessionManager.signalExpiry()
+                } else {
+                    error = e.message ?: "error"
                 }
             } catch (e: Exception) {
                 error = e.message ?: "error"

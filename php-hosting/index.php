@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/serialization.php';
 
 // ---------------------------------------------------------------------------
 // Global exception handler — prevents PDO/internal errors leaking to the client
@@ -91,10 +92,6 @@ function json_out(int $status, mixed $data): never {
 
 function error_out(int $status, string $message): never {
     json_out($status, ['error' => $message]);
-}
-
-function now_ms(): int {
-    return (int) round(microtime(true) * 1000);
 }
 
 /** Cryptographically secure random token for session use. */
@@ -282,6 +279,9 @@ function validate_create_poll(array $req): ?string {
             if (trim((string) $opt) === '') return 'Option text cannot be empty';
             if (mb_strlen((string) $opt) > 200) return 'Option must be at most 200 characters';
         }
+        if (isset($t['otherLabel']) && $t['otherLabel'] !== null
+            && mb_strlen((string) $t['otherLabel']) > 200)
+            return 'Other label must be at most 200 characters';
     }
     return null;
 }
@@ -299,35 +299,13 @@ function validate_poll_response(array $req): ?string {
 // DB read helpers
 // ---------------------------------------------------------------------------
 
-function build_poll(array $row, array $translations): array {
-    $expiresAt = (int) $row['scheduled_at'] + (int) $row['duration'] * 3_600_000;
-    $now       = now_ms();
-    if ($now < (int) $row['scheduled_at']) {
-        $status = 'scheduled';
-    } elseif ($now < $expiresAt) {
-        $status = 'active';
-    } else {
-        $status = 'finished';
-    }
-    return [
-        'id'             => $row['id'],
-        'translations'   => $translations,
-        'duration'       => (int) $row['duration'],
-        'scheduledAt'    => (int) $row['scheduled_at'],
-        'expiresAt'      => $expiresAt,
-        'status'         => $status,
-        'multipleChoice' => (bool) $row['multiple_choice'],
-        'allowOther'     => (bool) ($row['allow_other'] ?? false),
-    ];
-}
-
 function fetch_polls(?string $language): array {
     $db       = get_db();
     $pollStmt = $db->query('SELECT * FROM polls');
     $polls    = [];
     foreach ($pollStmt->fetchAll() as $row) {
         $tStmt = $db->prepare(
-            'SELECT language, question, options_json FROM poll_translations WHERE poll_id = ?'
+            'SELECT language, question, options_json, other_label FROM poll_translations WHERE poll_id = ?'
         );
         $tStmt->execute([$row['id']]);
         $tRows = $tStmt->fetchAll();
@@ -336,9 +314,10 @@ function fetch_polls(?string $language): array {
             if (empty($tRows)) continue; // skip polls with no matching language
         }
         $translations = array_map(fn($t) => [
-            'language' => $t['language'],
-            'question' => $t['question'],
-            'options'  => json_decode($t['options_json'], true),
+            'language'   => $t['language'],
+            'question'   => $t['question'],
+            'options'    => json_decode($t['options_json'], true),
+            'otherLabel' => $t['other_label'],
         ], $tRows);
         $polls[] = build_poll($row, $translations);
     }
@@ -472,7 +451,7 @@ if ($method === 'GET' && $path === '/admin/polls') {
 
 // ---- POST /admin/polls ----
 if ($method === 'POST' && $path === '/admin/polls') {
-    require_role('admin', 'editor');
+    $session = require_role('admin', 'editor');
     $req = body();
     $err = validate_create_poll($req);
     if ($err !== null) error_out(400, $err);
@@ -482,28 +461,39 @@ if ($method === 'POST' && $path === '/admin/polls') {
     $schedAt    = (int) $req['scheduledAt'];
     $multi      = isset($req['multipleChoice']) ? (bool) $req['multipleChoice'] : true;
     $allowOther = isset($req['allowOther']) ? (bool) $req['allowOther'] : false;
+    $createdBy  = $session['username'] ?? null;
     $db         = get_db();
 
     $db->prepare(
-        'INSERT INTO polls (id, duration, scheduled_at, multiple_choice, allow_other) VALUES (?, ?, ?, ?, ?)'
-    )->execute([$id, $duration, $schedAt, $multi ? 1 : 0, $allowOther ? 1 : 0]);
+        'INSERT INTO polls (id, duration, scheduled_at, multiple_choice, allow_other, created_by)
+         VALUES (?, ?, ?, ?, ?, ?)'
+    )->execute([$id, $duration, $schedAt, $multi ? 1 : 0, $allowOther ? 1 : 0, $createdBy]);
+
+    // Normalises a translation's optional "Other" label: trimmed, blank → null.
+    $normOtherLabel = function (array $t): ?string {
+        if (!isset($t['otherLabel']) || $t['otherLabel'] === null) return null;
+        $label = trim((string) $t['otherLabel']);
+        return $label === '' ? null : $label;
+    };
 
     foreach ($req['translations'] as $t) {
         $db->prepare(
-            'INSERT INTO poll_translations (poll_id, language, question, options_json)
-             VALUES (?, ?, ?, ?)'
+            'INSERT INTO poll_translations (poll_id, language, question, options_json, other_label)
+             VALUES (?, ?, ?, ?, ?)'
         )->execute([
             $id,
             $t['language'],
             trim($t['question']),
             json_encode($t['options']),
+            $normOtherLabel($t),
         ]);
     }
 
     $translations = array_map(fn($t) => [
-        'language' => $t['language'],
-        'question' => trim($t['question']),
-        'options'  => $t['options'],
+        'language'   => $t['language'],
+        'question'   => trim($t['question']),
+        'options'    => $t['options'],
+        'otherLabel' => $normOtherLabel($t),
     ], $req['translations']);
 
     json_out(201, build_poll(
@@ -513,6 +503,7 @@ if ($method === 'POST' && $path === '/admin/polls') {
             'scheduled_at'   => $schedAt,
             'multiple_choice' => $multi,
             'allow_other'    => $allowOther,
+            'created_by'     => $createdBy,
         ],
         $translations
     ));

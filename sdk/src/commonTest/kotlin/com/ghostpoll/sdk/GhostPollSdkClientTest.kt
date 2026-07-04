@@ -17,6 +17,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GhostPollSdkClientTest {
@@ -232,6 +233,26 @@ class GhostPollSdkClientTest {
         )
         val result = GhostPollSdkClient.fetchActivePolls("http://test", "en")
         assertFalse(result[0].allowOther)
+    }
+
+    @Test
+    fun fetchActivePolls_mapsOtherLabelFromChosenTranslation() = runTest {
+        setupMockEngine(
+            """[{"id":"p1","translations":[{"language":"en","question":"Q","options":["A","B"],"otherLabel":"Something else"}],
+               "status":"active","multipleChoice":false,"allowOther":true}]"""
+        )
+        val result = GhostPollSdkClient.fetchActivePolls("http://test", "en")
+        assertEquals("Something else", result[0].otherLabel)
+    }
+
+    @Test
+    fun fetchActivePolls_defaultsOtherLabelNullWhenAbsent() = runTest {
+        setupMockEngine(
+            """[{"id":"p1","translations":[{"language":"en","question":"Q","options":["A","B"]}],
+               "status":"active","multipleChoice":false,"allowOther":true}]"""
+        )
+        val result = GhostPollSdkClient.fetchActivePolls("http://test", "en")
+        assertNull(result[0].otherLabel)
     }
 
     // -------------------------------------------------------------------------

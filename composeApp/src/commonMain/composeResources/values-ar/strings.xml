@@ -175,5 +175,9 @@
     <string name="allow_other_label">السماح بإجابة حرة</string>
     <string name="allow_other_hint">يضيف خيار "أخرى" حيث يمكن للمشاركين كتابة إجابتهم الخاصة</string>
     <string name="results_other">أخرى (إجابة حرة)</string>
+    <string name="other">أخرى</string>
+    <string name="other_field_info_title">خيار حر</string>
+    <string name="other_field_info">يضيف هذا إلى استطلاعك خيارًا إضافيًا يمكن لمن يجيب أن يكتب فيه إجابته الخاصة. النص الذي تُدخله هنا هو التسمية التي تظهر لهذا الخيار؛ وإذا تركته فارغًا، فسيظهر "أخرى" بشكل افتراضي.</string>
+    <string name="got_it">فهمت</string>
     <string name="results_write_ins">الإجابات الحرة</string>
 </resources>

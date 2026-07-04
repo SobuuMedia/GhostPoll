@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.sobuu.ghostpoll.ui.AppCard
 import com.sobuu.ghostpoll.ui.AppHeader
@@ -204,7 +205,8 @@ private fun LanguageRow(lang: String, count: Int, pct: Float) {
                 painter = painterResource(languageFlag(lang)),
                 contentDescription = lang,
                 modifier = Modifier.size(width = 20.dp, height = 14.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(2.dp)),
+                contentScale = ContentScale.FillBounds
             )
             Text(
                 text = lang,
@@ -278,7 +280,8 @@ private fun ResultRow(
                             painter = painterResource(languageFlag(lang)),
                             contentDescription = lang,
                             modifier = Modifier.size(width = 14.dp, height = 10.dp)
-                                .clip(RoundedCornerShape(1.dp))
+                                .clip(RoundedCornerShape(1.dp)),
+                            contentScale = ContentScale.FillBounds
                         )
                         Text(
                             text = "$lang: $langCount",

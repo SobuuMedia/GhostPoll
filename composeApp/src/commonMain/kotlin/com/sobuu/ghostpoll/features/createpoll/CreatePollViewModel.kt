@@ -26,10 +26,18 @@ class CreatePollViewModel : ViewModel() {
 
     val durationOptions = listOf(1, 6, 24, 72, 168)
 
-    fun addLanguage() {
-        val usedLanguages = state.forms.map { it.language }.toSet()
-        val next = supportedLanguages.firstOrNull { it !in usedLanguages } ?: return
-        state = state.copy(forms = state.forms + LanguageForm(language = next))
+    /** Supported languages not yet used by any form, in [supportedLanguages] order. */
+    val availableLanguages: List<String>
+        get() {
+            val used = state.forms.map { it.language }.toSet()
+            return supportedLanguages.filter { it !in used }
+        }
+
+    /** Adds a form for [lang]. No-op if [lang] is unsupported or already in use. */
+    fun addLanguage(lang: String) {
+        if (lang !in supportedLanguages) return
+        if (state.forms.any { it.language == lang }) return
+        state = state.copy(forms = state.forms + LanguageForm(language = lang))
     }
 
     fun removeLanguage(index: Int) {
@@ -88,17 +96,31 @@ class CreatePollViewModel : ViewModel() {
         state = state.copy(allowOther = enabled)
     }
 
+    fun onOtherLabelChanged(index: Int, value: String) {
+        state = state.copy(forms = state.forms.mapIndexed { i, f ->
+            if (i == index) f.copy(otherLabel = value) else f
+        })
+    }
+
+    /**
+     * Builds the valid [PollTranslation]s to publish: forms with a non-blank question and
+     * at least two non-blank options. The per-language "Other" label is included only when
+     * [CreatePollState.allowOther] is on; a blank label maps to null (localized fallback).
+     */
+    fun buildTranslations(): List<PollTranslation> = state.forms.mapNotNull { form ->
+        if (form.question.isBlank()) return@mapNotNull null
+        val options = form.options.filter { it.isNotBlank() }
+        if (options.size < 2) return@mapNotNull null
+        val otherLabel = form.otherLabel.trim().ifBlank { null }.takeIf { state.allowOther }
+        PollTranslation(form.language, form.question, options, otherLabel)
+    }
+
     fun release() = publish(scheduledAt = Clock.System.now().toEpochMilliseconds())
 
     fun schedule(scheduledAt: Long) = publish(scheduledAt = scheduledAt)
 
     private fun publish(scheduledAt: Long) {
-        val translations = state.forms.mapNotNull { form ->
-            if (form.question.isBlank()) return@mapNotNull null
-            val options = form.options.filter { it.isNotBlank() }
-            if (options.size < 2) return@mapNotNull null
-            PollTranslation(form.language, form.question, options)
-        }
+        val translations = buildTranslations()
         if (translations.isEmpty()) {
             state = state.copy(error = CreatePollError.FillTranslation)
             return

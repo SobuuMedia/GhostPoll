@@ -10,6 +10,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 
@@ -35,6 +36,8 @@ class HomeViewModelTest {
     @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
+        SessionManager.reset()
+        PollClient.clearToken()
     }
 
     // -----------------------------------------------------------------------
@@ -164,5 +167,64 @@ class HomeViewModelTest {
             label is TimeLabel.StartsIn && label.amount.contains("m"),
             "Expected starts-in-minutes, got: $label"
         )
+    }
+
+    // -----------------------------------------------------------------------
+    // Task 5 — 401 during normal use clears the session
+    // -----------------------------------------------------------------------
+
+    private class FakeTokenStorage : TokenStorage {
+        private var value: String? = null
+        var clearCount = 0
+        override fun save(token: String) {
+            value = token
+        }
+
+        override fun load(): String? = value
+        override fun clear() {
+            value = null; clearCount++
+        }
+    }
+
+    @Test
+    fun `401 from fetchAdminPolls signals session expiry and clears token and storage`() {
+        val storage = FakeTokenStorage().apply { save("saved-tok") }
+        PollClient.token = "saved-tok"
+        val vm = HomeViewModel(
+            fetchPolls = { throw ApiException(401, "Unauthorized") },
+            tokenStorage = storage,
+        )
+
+        assertEquals(true, SessionManager.expired, "SessionManager.expired should be signalled")
+        assertEquals(1, storage.clearCount, "Storage should be cleared on 401")
+        assertNull(PollClient.token, "PollClient.token should be cleared on 401")
+    }
+
+    @Test
+    fun `500 from fetchAdminPolls does not signal session expiry and sets error`() {
+        val storage = FakeTokenStorage().apply { save("saved-tok") }
+        PollClient.token = "saved-tok"
+        val vm = HomeViewModel(
+            fetchPolls = { throw ApiException(500, "Server error") },
+            tokenStorage = storage,
+        )
+
+        assertEquals(false, SessionManager.expired, "500 should not log out")
+        assertEquals(0, storage.clearCount, "Storage should NOT be cleared on 500")
+        assertEquals("saved-tok", PollClient.token, "Token should NOT be cleared on 500")
+    }
+
+    @Test
+    fun `generic exception from fetchAdminPolls does not signal session expiry`() {
+        val storage = FakeTokenStorage().apply { save("saved-tok") }
+        PollClient.token = "saved-tok"
+        val vm = HomeViewModel(
+            fetchPolls = { throw RuntimeException("network down") },
+            tokenStorage = storage,
+        )
+
+        assertEquals(false, SessionManager.expired)
+        assertEquals(0, storage.clearCount)
+        assertEquals("saved-tok", PollClient.token)
     }
 }

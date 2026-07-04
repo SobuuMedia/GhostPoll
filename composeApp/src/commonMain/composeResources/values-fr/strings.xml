@@ -175,5 +175,9 @@
     <string name="allow_other_label">Autoriser une réponse libre</string>
     <string name="allow_other_hint">Ajoute une option « Autre » où les répondants peuvent saisir leur propre réponse</string>
     <string name="results_other">Autre (réponse libre)</string>
+    <string name="other">Autre</string>
+    <string name="other_field_info_title">Option libre</string>
+    <string name="other_field_info">Cela ajoute à votre sondage une option supplémentaire dans laquelle les personnes qui répondent peuvent saisir leur propre réponse. Le texte que vous saisissez ici est l\'intitulé affiché pour cette option ; si vous le laissez vide, « Autre » sera utilisé par défaut.</string>
+    <string name="got_it">Compris</string>
     <string name="results_write_ins">Réponses libres</string>
 </resources>

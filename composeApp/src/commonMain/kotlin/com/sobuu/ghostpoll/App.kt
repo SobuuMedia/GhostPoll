@@ -42,6 +42,21 @@ fun App(
             onNavHostReady(navController)
         }
 
+        // Eagerly restore the saved session on first composition so a hard
+        // refresh keeps the user logged in when the token is still valid.
+        LaunchedEffect(Unit) {
+            loginViewModel.restoreSession()
+        }
+
+        // Watch for session expiry signalled by any ViewModel (e.g. HomeViewModel
+        // receiving HTTP 401) and trigger a logout so the user returns to login.
+        LaunchedEffect(SessionManager.expired) {
+            if (SessionManager.expired) {
+                loginViewModel.logout()
+                SessionManager.reset()
+            }
+        }
+
         LaunchedEffect(loginViewModel.state.loggedIn) {
             if (loginViewModel.state.loggedIn) {
                 navController.navigate(Screen.Home.route) { popUpTo(0) }

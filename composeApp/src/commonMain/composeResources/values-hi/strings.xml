@@ -175,5 +175,9 @@
     <string name="allow_other_label">स्वयं लिखित उत्तर की अनुमति दें</string>
     <string name="allow_other_hint">एक "अन्य" विकल्प जोड़ता है जहाँ उत्तरदाता अपना उत्तर लिख सकते हैं</string>
     <string name="results_other">अन्य (स्वयं लिखित)</string>
+    <string name="other">अन्य</string>
+    <string name="other_field_info_title">लिखित विकल्प</string>
+    <string name="other_field_info">यह आपके पोल में एक अतिरिक्त विकल्प जोड़ता है जिसमें उत्तर देने वाले अपना जवाब खुद लिख सकते हैं। आप यहाँ जो लिखते हैं वही उस विकल्प का लेबल होगा; यदि इसे खाली छोड़ देते हैं, तो डिफ़ॉल्ट रूप से "अन्य" दिखेगा।</string>
+    <string name="got_it">समझ गया</string>
     <string name="results_write_ins">स्वयं लिखित उत्तर</string>
 </resources>

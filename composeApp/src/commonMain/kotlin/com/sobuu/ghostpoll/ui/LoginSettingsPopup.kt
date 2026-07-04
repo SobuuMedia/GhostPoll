@@ -1,5 +1,6 @@
 package com.sobuu.ghostpoll.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -196,11 +197,13 @@ private fun LanguageChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Icon(
+        Image(
             painter = painterResource(flagRes),
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = Color.Unspecified
+            modifier = Modifier
+                .size(width = 22.dp, height = 15.dp)
+                .clip(RoundedCornerShape(2.dp)),
+            contentScale = ContentScale.FillBounds
         )
         Text(
             text = stringResource(nameRes),

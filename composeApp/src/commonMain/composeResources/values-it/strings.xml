@@ -175,5 +175,9 @@
     <string name="allow_other_label">Consenti risposta libera</string>
     <string name="allow_other_hint">Aggiunge un'opzione "Altro" in cui i partecipanti possono scrivere la propria risposta</string>
     <string name="results_other">Altro (risposta libera)</string>
+    <string name="other">Altro</string>
+    <string name="other_field_info_title">Opzione libera</string>
+    <string name="other_field_info">Aggiunge alla tua votazione un\'opzione in più in cui chi risponde può scrivere la propria risposta. Il testo che inserisci qui è l\'etichetta mostrata per quell\'opzione; se lo lasci vuoto, verrà usato "Altro" come predefinito.</string>
+    <string name="got_it">Ho capito</string>
     <string name="results_write_ins">Risposte libere</string>
 </resources>

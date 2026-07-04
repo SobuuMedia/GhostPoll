@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -45,11 +46,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sobuu.ghostpoll.ui.AppCard
 import com.sobuu.ghostpoll.ui.AppHeader
 import com.sobuu.ghostpoll.ui.IconAdd
+import com.sobuu.ghostpoll.ui.IconEdit
 import com.sobuu.ghostpoll.ui.IconGlobe
 import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.add_language
@@ -81,6 +84,7 @@ import ghostpoll.composeapp.generated.resources.flag_ja
 import ghostpoll.composeapp.generated.resources.flag_ko
 import ghostpoll.composeapp.generated.resources.flag_pt
 import ghostpoll.composeapp.generated.resources.flag_zh
+import ghostpoll.composeapp.generated.resources.got_it
 import ghostpoll.composeapp.generated.resources.lang_ar
 import ghostpoll.composeapp.generated.resources.lang_de
 import ghostpoll.composeapp.generated.resources.lang_en
@@ -96,6 +100,9 @@ import ghostpoll.composeapp.generated.resources.languages_section
 import ghostpoll.composeapp.generated.resources.multiple_choice
 import ghostpoll.composeapp.generated.resources.multiple_choice_hint
 import ghostpoll.composeapp.generated.resources.option_placeholder
+import ghostpoll.composeapp.generated.resources.other
+import ghostpoll.composeapp.generated.resources.other_field_info
+import ghostpoll.composeapp.generated.resources.other_field_info_title
 import ghostpoll.composeapp.generated.resources.picker_activation_date_time
 import ghostpoll.composeapp.generated.resources.picker_day
 import ghostpoll.composeapp.generated.resources.picker_hour
@@ -214,33 +221,73 @@ fun CreatePollScreen(
                             onClick = { activeTab = index }
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(50)
-                            )
-                            .clickable { viewModel.addLanguage() }
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                IconAdd,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                stringResource(Res.string.add_language),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                    val availableLanguages = viewModel.availableLanguages
+                    if (availableLanguages.isNotEmpty()) {
+                        var langMenuExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .border(
+                                        width = 1.dp,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                                        shape = RoundedCornerShape(50)
+                                    )
+                                    .clickable { langMenuExpanded = true }
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        IconAdd,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        stringResource(Res.string.add_language),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                            DropdownMenu(
+                                expanded = langMenuExpanded,
+                                onDismissRequest = { langMenuExpanded = false }
+                            ) {
+                                availableLanguages.forEach { lang ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Image(
+                                                    painter = painterResource(languageFlag(lang)),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(
+                                                        width = 20.dp,
+                                                        height = 14.dp
+                                                    ).clip(RoundedCornerShape(2.dp)),
+                                                    contentScale = ContentScale.FillBounds
+                                                )
+                                                Text(
+                                                    languageName(lang),
+                                                    color = MaterialTheme.colorScheme.onBackground
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                                        onClick = {
+                                            viewModel.addLanguage(lang)
+                                            langMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -359,6 +406,82 @@ fun CreatePollScreen(
                             )
                         }
 
+                        // Editable "Other" write-in option, pinned at the bottom of the list
+                        // when the write-in toggle is on. Blank falls back to a localized "Other".
+                        if (viewModel.state.allowOther) {
+                            var showOtherInfo by remember { mutableStateOf(false) }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
+                            ) {
+                                // Tapping the badge opens a dialog explaining the write-in field.
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                        .clickable { showOtherInfo = true }
+                                        .pointerHoverIcon(PointerIcon.Hand),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        IconEdit,
+                                        contentDescription = stringResource(Res.string.other_field_info_title),
+                                        modifier = Modifier.size(15.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                TextField(
+                                    value = activeForm.otherLabel,
+                                    onValueChange = {
+                                        viewModel.onOtherLabelChanged(activeTab, it)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = fieldShape,
+                                    colors = fieldColors,
+                                    singleLine = true,
+                                    placeholder = {
+                                        Text(
+                                            stringResource(Res.string.other),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                                alpha = 0.5f
+                                            )
+                                        )
+                                    }
+                                )
+                            }
+                            if (showOtherInfo) {
+                                androidx.compose.material3.AlertDialog(
+                                    onDismissRequest = { showOtherInfo = false },
+                                    title = {
+                                        Text(
+                                            stringResource(Res.string.other_field_info_title),
+                                            color = MaterialTheme.colorScheme.onBackground
+                                        )
+                                    },
+                                    text = {
+                                        Text(
+                                            stringResource(Res.string.other_field_info),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    confirmButton = {
+                                        TextButton(
+                                            onClick = { showOtherInfo = false },
+                                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                                        ) {
+                                            Text(
+                                                stringResource(Res.string.got_it),
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(8.dp))
 
                         var expanded by remember { mutableStateOf(false) }
@@ -381,7 +504,8 @@ fun CreatePollScreen(
                                     painter = painterResource(languageFlag(activeForm.language)),
                                     contentDescription = null,
                                     modifier = Modifier.size(width = 24.dp, height = 16.dp)
-                                        .clip(RoundedCornerShape(2.dp))
+                                        .clip(RoundedCornerShape(2.dp)),
+                                    contentScale = ContentScale.FillBounds
                                 )
                                 Text(
                                     text = languageName(activeForm.language),
@@ -410,7 +534,8 @@ fun CreatePollScreen(
                                                     modifier = Modifier.size(
                                                         width = 20.dp,
                                                         height = 14.dp
-                                                    ).clip(RoundedCornerShape(2.dp))
+                                                    ).clip(RoundedCornerShape(2.dp)),
+                                                    contentScale = ContentScale.FillBounds
                                                 )
                                                 Text(
                                                     languageName(lang),
@@ -682,7 +807,8 @@ fun CreatePollScreen(
                                         painter = painterResource(languageFlag(form.language)),
                                         contentDescription = null,
                                         modifier = Modifier.size(width = 20.dp, height = 14.dp)
-                                            .clip(RoundedCornerShape(2.dp))
+                                            .clip(RoundedCornerShape(2.dp)),
+                                        contentScale = ContentScale.FillBounds
                                     )
                                     Text(
                                         languageName(form.language),
@@ -690,23 +816,6 @@ fun CreatePollScreen(
                                         color = MaterialTheme.colorScheme.onBackground
                                     )
                                 }
-                            }
-                            TextButton(
-                                onClick = viewModel::addLanguage,
-                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                            ) {
-                                Icon(
-                                    IconAdd,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    stringResource(Res.string.add_language),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
                             }
                         }
                     }
@@ -934,7 +1043,8 @@ private fun LanguageTab(
         Image(
             painter = painterResource(languageFlag(code)),
             contentDescription = null,
-            modifier = Modifier.size(width = 18.dp, height = 12.dp).clip(RoundedCornerShape(2.dp))
+            modifier = Modifier.size(width = 18.dp, height = 12.dp).clip(RoundedCornerShape(2.dp)),
+            contentScale = ContentScale.FillBounds
         )
         Text(
             text = languageName(code),

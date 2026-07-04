@@ -70,6 +70,10 @@
     <string name="allow_other_label">Allow write-in answer</string>
     <string name="allow_other_hint">Adds an "Other" option where respondents can type their own answer</string>
     <string name="results_other">Other (write-in)</string>
+    <string name="other">Other</string>
+    <string name="other_field_info_title">Write-in option</string>
+    <string name="other_field_info">This adds an extra option to your poll where respondents can type their own answer. The text you enter here is the label shown for that option — if you leave it blank, it defaults to "Other".</string>
+    <string name="got_it">Got it</string>
     <string name="results_write_ins">Write-in answers</string>
     <string name="poll_language_hint">This poll will be displayed only for users with devices in %1$s</string>
     <string name="duration_1h">1 hour</string>

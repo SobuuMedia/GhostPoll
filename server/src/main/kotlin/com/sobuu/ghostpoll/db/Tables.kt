@@ -52,6 +52,9 @@ object PollTranslations : Table("poll_translations") {
 
     /** JSON-encoded list of option strings. */
     val options = text("options_json")
+
+    /** Optional custom label for the "Other" write-in option in this language. */
+    val otherLabel = text("other_label").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 

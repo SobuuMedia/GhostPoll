@@ -7,12 +7,49 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sobuu.ghostpoll.InvalidCredentialsException
 import com.sobuu.ghostpoll.PollClient
+import com.sobuu.ghostpoll.SessionValidator
+import com.sobuu.ghostpoll.SessionValidatorImpl
 import com.sobuu.ghostpoll.SimulationConfig
+import com.sobuu.ghostpoll.TokenStorage
+import com.sobuu.ghostpoll.TokenStorageGateway
 import kotlinx.coroutines.launch
 
-class LoginViewModel : ViewModel() {
+class LoginViewModel(
+    private val tokenStorage: TokenStorage = TokenStorageGateway,
+    private val loginGateway: LoginGateway = LoginGatewayImpl(),
+    private val sessionValidator: SessionValidator = SessionValidatorImpl(),
+) : ViewModel() {
 
     var state by mutableStateOf(LoginState())
+
+    /**
+     * Loads the saved token from [TokenStorage] and, if present, asks the server
+     * (via [SessionValidator]) whether it is still valid. On success the user is
+     * marked logged in; on failure the token is cleared from storage and memory.
+     *
+     * Called from `App.kt` on first composition so a hard refresh keeps the user
+     * logged in when the saved token is still accepted by the server.
+     */
+    fun restoreSession() {
+        val savedToken = tokenStorage.load()
+        if (savedToken.isNullOrBlank()) {
+            // Nothing to restore — stay logged out.
+            return
+        }
+        viewModelScope.launch {
+            // Set the token before probing so the validator's authenticated
+            // call (e.g. fetchAdminPolls) can use it for the Authorization header.
+            PollClient.token = savedToken
+            val valid = sessionValidator.validate(savedToken)
+            if (valid) {
+                state = state.copy(loggedIn = true, role = state.role)
+            } else {
+                // Token rejected/expired — drop it from memory and storage.
+                PollClient.clearToken()
+                tokenStorage.clear()
+            }
+        }
+    }
 
     fun onEvent(event: LoginUIEvents) {
         when (event) {
@@ -37,8 +74,9 @@ class LoginViewModel : ViewModel() {
         viewModelScope.launch {
             state = state.copy(isLoading = true, error = null)
             try {
-                val response = PollClient.login(state.username, state.password)
+                val response = loginGateway.login(state.username, state.password)
                 PollClient.token = response.token
+                tokenStorage.save(response.token)
                 state = state.copy(isLoading = false, loggedIn = true, role = response.role)
             } catch (e: InvalidCredentialsException) {
                 state = state.copy(isLoading = false, error = LoginErrors.InvalidCredentials)
@@ -49,6 +87,7 @@ class LoginViewModel : ViewModel() {
     }
 
     fun logout() {
+        tokenStorage.clear()
         PollClient.clearToken()
         state = LoginState()
     }

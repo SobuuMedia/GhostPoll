@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sobuu.ghostpoll.ArchivedEntry
@@ -287,7 +288,8 @@ private fun ArchivedPollCard(entry: ArchivedEntry) {
                                 painter = painterResource(languageFlag(lang)),
                                 contentDescription = lang,
                                 modifier = Modifier.size(width = 18.dp, height = 12.dp)
-                                    .clip(RoundedCornerShape(2.dp))
+                                    .clip(RoundedCornerShape(2.dp)),
+                                contentScale = ContentScale.FillBounds
                             )
                             Text(
                                 text = "$lang $count ($pct%)",
@@ -425,6 +427,7 @@ private fun LanguageChip(code: String) {
     Image(
         painter = painterResource(languageFlag(code)),
         contentDescription = code,
-        modifier = Modifier.size(width = 22.dp, height = 15.dp).clip(RoundedCornerShape(2.dp))
+        modifier = Modifier.size(width = 22.dp, height = 15.dp).clip(RoundedCornerShape(2.dp)),
+        contentScale = ContentScale.FillBounds
     )
 }

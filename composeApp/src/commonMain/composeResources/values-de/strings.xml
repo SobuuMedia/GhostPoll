@@ -175,5 +175,9 @@
     <string name="allow_other_label">Freitextantwort zulassen</string>
     <string name="allow_other_hint">Fügt eine Option "Andere" hinzu, bei der Teilnehmer ihre eigene Antwort eingeben können</string>
     <string name="results_other">Andere (Freitext)</string>
+    <string name="other">Andere</string>
+    <string name="other_field_info_title">Freitext-Option</string>
+    <string name="other_field_info">Dies fügt Ihrer Umfrage eine zusätzliche Option hinzu, bei der Teilnehmende eine eigene Antwort eingeben können. Der hier eingegebene Text ist die Beschriftung für diese Option – wenn Sie ihn leer lassen, wird standardmäßig "Andere" verwendet.</string>
+    <string name="got_it">Verstanden</string>
     <string name="results_write_ins">Freitextantworten</string>
 </resources>

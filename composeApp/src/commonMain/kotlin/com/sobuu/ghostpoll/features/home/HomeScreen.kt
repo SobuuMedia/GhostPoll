@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -88,6 +89,7 @@ import ghostpoll.composeapp.generated.resources.no_active_polls
 import ghostpoll.composeapp.generated.resources.no_finished_polls
 import ghostpoll.composeapp.generated.resources.no_scheduled_polls
 import ghostpoll.composeapp.generated.resources.results_other
+import ghostpoll.composeapp.generated.resources.results_write_ins
 import ghostpoll.composeapp.generated.resources.retry
 import ghostpoll.composeapp.generated.resources.scheduled_polls
 import ghostpoll.composeapp.generated.resources.single_choice
@@ -109,6 +111,31 @@ import kotlin.time.Clock
 private val TealBar = Color(0xFF247BA0)
 private val GrayBar = Color(0xFFF3F4F6)
 private val GrayBarDark = Color(0xFF374151)
+
+/**
+ * Builds the per-write-in display lines for the home dashboard card.
+ *
+ * Free-text ("Other") write-in answers are stored verbatim from the SDK; this
+ * helper formats each one as a bullet line without mutating the typed text,
+ * so the dashboard surfaces exactly what the respondent entered.
+ */
+internal fun writeInBulletLines(writeIns: List<String>): List<String> =
+    writeIns.map { "• $it" }
+
+/**
+ * Decides whether a result bar should use the accent fill colour.
+ *
+ * A bar with any non-zero percentage uses the accent fill regardless of
+ * whether the poll is still active or has finished, so live polls show
+ * coloured bars (matching the dedicated results screen) instead of grey track.
+ */
+internal fun barUsesAccentFill(isFinished: Boolean, pct: Int): Boolean = pct > 0
+
+/** The back arrow is shown only when there is a previous poll to move to. */
+internal fun showBackArrow(page: Int): Boolean = page > 0
+
+/** The forward arrow is shown only when there is a next poll to move to. */
+internal fun showForwardArrow(page: Int, count: Int): Boolean = page < count - 1
 
 @Composable
 private fun monthString(m: Int): String = stringResource(
@@ -343,36 +370,44 @@ private fun DashboardColumn(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = { page = (page - 1).coerceAtLeast(0) },
-                        enabled = page > 0,
-                        modifier = Modifier.pointerHoverIcon(if (page > 0) PointerIcon.Hand else PointerIcon.Default)
-                    ) {
-                        Icon(
-                            imageVector = IconArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = if (page > 0) MaterialTheme.colorScheme.onBackground
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                        )
+                    // Reserve the IconButton's touch-target width when an arrow is
+                    // hidden so the dots stay horizontally centered regardless of
+                    // which arrows are visible.
+                    if (showBackArrow(page)) {
+                        IconButton(
+                            onClick = { page = (page - 1).coerceAtLeast(0) },
+                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                        ) {
+                            Icon(
+                                imageVector = IconArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.size(48.dp))
                     }
                     PageDots(
                         count = polls.size,
                         current = page,
-                        onSelect = { page = it }
+                        onSelect = { page = it },
+                        modifier = Modifier.weight(1f)
                     )
-                    IconButton(
-                        onClick = { page = (page + 1).coerceAtMost(polls.size - 1) },
-                        enabled = page < polls.size - 1,
-                        modifier = Modifier.pointerHoverIcon(if (page < polls.size - 1) PointerIcon.Hand else PointerIcon.Default)
-                    ) {
-                        Icon(
-                            imageVector = IconArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = if (page < polls.size - 1) MaterialTheme.colorScheme.onBackground
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                        )
+                    if (showForwardArrow(page, polls.size)) {
+                        IconButton(
+                            onClick = { page = (page + 1).coerceAtMost(polls.size - 1) },
+                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                        ) {
+                            Icon(
+                                imageVector = IconArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.size(48.dp))
                     }
                 }
             }
@@ -463,6 +498,10 @@ private fun NewPollResultCard(
                 isFinished = isFinished
             )
             Spacer(modifier = Modifier.height(10.dp))
+            // Surface the individual typed write-in answers so the dashboard
+            // shows what respondents actually wrote, not just the aggregate count.
+            WriteInsListSection(writeIns = writeIns)
+            Spacer(modifier = Modifier.height(10.dp))
         }
 
         // Bottom row
@@ -501,10 +540,32 @@ private fun NewPollResultCard(
 }
 
 @Composable
+private fun WriteInsListSection(writeIns: List<String>) {
+    if (writeIns.isEmpty()) return
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = stringResource(Res.string.results_write_ins),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        )
+        writeInBulletLines(writeIns).forEach { line ->
+            Text(
+                text = line,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
 private fun ResultBarRow(label: String, pct: Int, isFinished: Boolean) {
     val trackColor =
         if (MaterialTheme.colorScheme.background == Color(0xFFF1F5F9)) GrayBar else GrayBarDark
-    val fillColor = if (isFinished && pct > 0) TealBar else trackColor
+    val fillColor = if (barUsesAccentFill(isFinished, pct)) TealBar else trackColor
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -616,7 +677,8 @@ private fun LanguageChip(code: String) {
         contentDescription = code,
         modifier = Modifier
             .size(width = 22.dp, height = 15.dp)
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(2.dp)),
+        contentScale = ContentScale.FillBounds
     )
 }
 
@@ -661,9 +723,14 @@ private fun EmptyColumnState(message: String) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun PageDots(count: Int, current: Int, onSelect: (Int) -> Unit) {
+private fun PageDots(
+    count: Int,
+    current: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {

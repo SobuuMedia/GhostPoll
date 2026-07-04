@@ -31,6 +31,15 @@ class CreatePollViewModelTest {
         Dispatchers.resetMain()
     }
 
+    /** A view model whose single form is valid (question + two options). */
+    private fun validFormVm(): CreatePollViewModel {
+        val vm = CreatePollViewModel()
+        vm.onQuestionChanged(0, "Favourite colour?")
+        vm.onOptionChanged(0, 0, "Red")
+        vm.onOptionChanged(0, 1, "Blue")
+        return vm
+    }
+
     // -----------------------------------------------------------------------
     // Initial state
     // -----------------------------------------------------------------------
@@ -50,35 +59,51 @@ class CreatePollViewModelTest {
     // -----------------------------------------------------------------------
 
     @Test
-    fun `addLanguage appends a form with the next available language`() {
+    fun `addLanguage appends a form with the chosen language`() {
         val vm = CreatePollViewModel()
-        vm.addLanguage()
+        vm.addLanguage("fr")
         assertEquals(2, vm.state.forms.size)
-        assertEquals("es", vm.state.forms[1].language)
+        assertEquals("fr", vm.state.forms[1].language)
     }
 
     @Test
-    fun `addLanguage fills all supported languages without duplicates`() {
+    fun `availableLanguages excludes languages already in use, preserving order`() {
         val vm = CreatePollViewModel()
-        repeat(vm.supportedLanguages.size - 1) { vm.addLanguage() }
+        // "en" is used by the initial form.
+        assertEquals(vm.supportedLanguages.filter { it != "en" }, vm.availableLanguages)
+        vm.addLanguage("fr")
+        assertEquals(
+            vm.supportedLanguages.filter { it != "en" && it != "fr" },
+            vm.availableLanguages
+        )
+    }
+
+    @Test
+    fun `addLanguage does nothing when the language is already in use`() {
+        val vm = CreatePollViewModel()
+        vm.addLanguage("en") // already used by the initial form
+        assertEquals(1, vm.state.forms.size)
+    }
+
+    @Test
+    fun `addLanguage does nothing for an unsupported language`() {
+        val vm = CreatePollViewModel()
+        vm.addLanguage("xx")
+        assertEquals(1, vm.state.forms.size)
+    }
+
+    @Test
+    fun `availableLanguages is empty once every supported language is in use`() {
+        val vm = CreatePollViewModel()
+        vm.availableLanguages.toList().forEach { vm.addLanguage(it) }
         assertEquals(vm.supportedLanguages.size, vm.state.forms.size)
-        val langs = vm.state.forms.map { it.language }
-        assertEquals(langs.size, langs.toSet().size) // no duplicates
-    }
-
-    @Test
-    fun `addLanguage does nothing when all languages are already in use`() {
-        val vm = CreatePollViewModel()
-        repeat(vm.supportedLanguages.size) { vm.addLanguage() }
-        val countBefore = vm.state.forms.size
-        vm.addLanguage()
-        assertEquals(countBefore, vm.state.forms.size)
+        assertTrue(vm.availableLanguages.isEmpty())
     }
 
     @Test
     fun `removeLanguage removes the form at the given index`() {
         val vm = CreatePollViewModel()
-        vm.addLanguage() // adds "es" at index 1
+        vm.addLanguage("es") // adds "es" at index 1
         vm.removeLanguage(1)
         assertEquals(1, vm.state.forms.size)
         assertEquals("en", vm.state.forms[0].language)
@@ -94,7 +119,7 @@ class CreatePollViewModelTest {
     @Test
     fun `onLanguageChanged updates only the specified form`() {
         val vm = CreatePollViewModel()
-        vm.addLanguage()
+        vm.addLanguage("es")
         vm.onLanguageChanged(0, "fr")
         assertEquals("fr", vm.state.forms[0].language)
         assertEquals("es", vm.state.forms[1].language)
@@ -193,6 +218,44 @@ class CreatePollViewModelTest {
         assertTrue(vm.state.allowOther)
         vm.onAllowOtherChanged(false)
         assertEquals(false, vm.state.allowOther)
+    }
+
+    @Test
+    fun `otherLabel defaults to empty on a new form`() {
+        val vm = CreatePollViewModel()
+        assertEquals("", vm.state.forms[0].otherLabel)
+    }
+
+    @Test
+    fun `onOtherLabelChanged updates only the specified form`() {
+        val vm = CreatePollViewModel()
+        vm.addLanguage("es")
+        vm.onOtherLabelChanged(1, "Otro")
+        assertEquals("", vm.state.forms[0].otherLabel)
+        assertEquals("Otro", vm.state.forms[1].otherLabel)
+    }
+
+    @Test
+    fun `buildTranslations includes otherLabel when allowOther is on`() {
+        val vm = validFormVm()
+        vm.onAllowOtherChanged(true)
+        vm.onOtherLabelChanged(0, "Something else")
+        assertEquals("Something else", vm.buildTranslations().first().otherLabel)
+    }
+
+    @Test
+    fun `buildTranslations maps a blank otherLabel to null`() {
+        val vm = validFormVm()
+        vm.onAllowOtherChanged(true)
+        vm.onOtherLabelChanged(0, "   ")
+        assertNull(vm.buildTranslations().first().otherLabel)
+    }
+
+    @Test
+    fun `buildTranslations omits otherLabel when allowOther is off`() {
+        val vm = validFormVm()
+        vm.onOtherLabelChanged(0, "Something else") // allowOther stays false
+        assertNull(vm.buildTranslations().first().otherLabel)
     }
 
     // -----------------------------------------------------------------------

@@ -1,5 +1,7 @@
 package com.ghostpoll.sdk
 
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -7,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.launch
 
 /**
@@ -49,6 +50,7 @@ import kotlinx.coroutines.launch
  *                auto-detects the system dark/light mode.
  * @param content Your screen content.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GhostPollHost(
     enabled: Boolean = true,
@@ -68,7 +70,7 @@ fun GhostPollHost(
     content()
 
     activePoll?.let { poll ->
-        Dialog(
+        BasicAlertDialog(
             onDismissRequest = {
                 GhostPoll.seenPolls.markAsSeen(poll.id)
                 activePoll = null
