@@ -1,0 +1,183 @@
+<resources>
+    <!-- Common -->
+    <string name="back">رجوع</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="cancel">إلغاء</string>
+
+    <!-- Login -->
+    <string name="login">تسجيل الدخول</string>
+    <string name="username">اسم المستخدم</string>
+    <string name="password">كلمة المرور</string>
+    <string name="error_empty_fields">الرجاء إدخال اسم المستخدم وكلمة المرور</string>
+    <string name="error_invalid_credentials">اسم المستخدم أو كلمة المرور غير صحيحة</string>
+    <string name="error_network">خطأ في الشبكة، يرجى المحاولة مرة أخرى</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">تسجيل الخروج</string>
+    <string name="new_poll">استطلاع جديد</string>
+    <string name="scheduled_polls">الاستطلاعات المجدولة</string>
+    <string name="active_polls">الاستطلاعات النشطة</string>
+    <string name="finished_polls">الاستطلاعات المنتهية</string>
+    <string name="tab_scheduled">مجدولة</string>
+    <string name="tab_active">نشطة</string>
+    <string name="tab_finished">منتهية</string>
+    <string name="no_finished_polls">لا توجد استطلاعات منتهية</string>
+    <string name="time_finished">منتهي</string>
+    <string name="time_starting_now">يبدأ الآن</string>
+    <string name="time_starts_in">يبدأ في %1$s</string>
+    <string name="time_left">%1$s متبقي</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ إضافة لغات</string>
+    <string name="schedule">جدولة</string>
+    <string name="release">نشر</string>
+    <string name="title_placeholder">العنوان</string>
+    <string name="option_placeholder">خيار %1$s</string>
+    <string name="poll_duration">مدة الاستطلاع</string>
+    <string name="poll_duration_hint">المدة التي يبقى فيها الاستطلاع مفتوحاً بعد بدئه</string>
+    <string name="answer_style">نوع الإجابة</string>
+    <string name="multiple_choice">اختيار متعدد</string>
+    <string name="single_choice">اختيار واحد</string>
+    <string name="multiple_choice_hint">يمكن للمشاركين اختيار أي عدد من الخيارات</string>
+    <string name="single_choice_hint">يختار المشاركون خياراً واحداً فقط</string>
+    <string name="poll_language_hint">سيظهر هذا الاستطلاع فقط للمستخدمين الذين تعمل أجهزتهم بـ %1$s</string>
+    <string name="duration_1h">ساعة واحدة</string>
+    <string name="duration_6h">٦ ساعات</string>
+    <string name="duration_1d">يوم واحد</string>
+    <string name="duration_3d">٣ أيام</string>
+    <string name="duration_1w">أسبوع واحد</string>
+    <string name="error_fill_translation">يرجى ملء نسخة لغة واحدة على الأقل بسؤال وخيارين.</string>
+    <string name="error_failed_create">فشل إنشاء الاستطلاع</string>
+    <string name="error_failed_load">فشل تحميل الاستطلاعات</string>
+
+    <!-- Results -->
+    <string name="poll_results">نتائج الاستطلاع</string>
+    <string name="total_responses">إجمالي الردود</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">لا توجد استطلاعات مجدولة</string>
+    <string name="no_active_polls">لا توجد استطلاعات نشطة</string>
+
+    <!-- Archive -->
+    <string name="archive">أرشفة</string>
+    <string name="archived_polls">الاستطلاعات المؤرشفة</string>
+    <string name="no_archived_polls">لا توجد استطلاعات مؤرشفة</string>
+    <string name="per_page">لكل صفحة</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Sidebar -->
+    <string name="nav_dashboard">لوحة التحكم</string>
+    <string name="nav_users">المستخدمون</string>
+    <string name="nav_apps">التطبيقات</string>
+    <string name="nav_archive">الأرشيف</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Settings -->
+    <string name="settings">الإعدادات</string>
+    <string name="settings_language">لغة لوحة التحكم</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_dark_mode">الوضع الداكن</string>
+    <string name="settings_dark_mode_hint">يتم حفظ التغييرات تلقائيًا في متصفحك</string>
+
+    <!-- Users -->
+    <string name="users_title">المستخدمون</string>
+    <string name="users_members_count">%1$s أعضاء</string>
+    <string name="invite_user">دعوة مستخدم</string>
+    <string name="invite_user_dialog_title">دعوة مستخدم</string>
+    <string name="role">الدور</string>
+    <string name="delete_user_title">حذف مستخدم</string>
+    <string name="delete_user_confirm">هل أنت متأكد من أنك تريد حذف "%1$s"؟</string>
+    <string name="error_generic">حدث خطأ</string>
+    <string name="error_failed_load_users">تعذّر تحميل المستخدمين</string>
+    <string name="error_failed_create_user">تعذّر إنشاء المستخدم</string>
+    <string name="error_failed_delete_user">تعذّر حذف المستخدم</string>
+    <string name="joined_date">انضم في %1$s</string>
+    <string name="name_header">الاسم</string>
+    <string name="email_header">البريد الإلكتروني</string>
+    <string name="role_header">الدور</string>
+    <string name="status_header">الحالة</string>
+
+    <!-- Apps -->
+    <string name="apps_title">التطبيقات</string>
+    <string name="apps_subtitle">إدارة التطبيقات التي تتواصل مع خادم GhostPoll الخاص بك.</string>
+    <string name="apps_create">إنشاء تطبيق</string>
+    <string name="apps_create_dialog_title">إنشاء تطبيق جديد</string>
+    <string name="apps_create_dialog_name">اسم التطبيق</string>
+    <string name="apps_create_dialog_name_hint">3–64 حرفاً، يجب أن يكون فريداً</string>
+    <string name="apps_create_dialog_submit">إنشاء</string>
+    <string name="apps_create_success">تم إنشاء التطبيق. انسخ المفتاح الآن — هذا هو المكان الوحيد الذي يُظهره بالكامل.</string>
+    <string name="apps_empty_title">لا توجد تطبيقات</string>
+    <string name="apps_empty_subtitle">أنشئ تطبيقك الأول لإصدار مفتاح API.</string>
+    <string name="apps_row_created_by">أنشأه %1$s في %2$s</string>
+    <string name="apps_row_rotate">تدوير المفتاح</string>
+    <string name="apps_row_rotate_confirm">سيؤدي هذا إلى إبطال المفتاح الحالي. يجب تحديث عملاء SDK الذين يستخدمونه. هل تريد المتابعة؟</string>
+    <string name="apps_row_delete">حذف التطبيق</string>
+    <string name="apps_row_delete_confirm">حذف هذا التطبيق ومفتاحه نهائياً؟ عملاء SDK الذين يستخدمونه سيتوقفون عن العمل.</string>
+    <string name="apps_error_load">تعذر تحميل التطبيقات. يرجى المحاولة مرة أخرى.</string>
+    <string name="apps_error_create_duplicate">يوجد تطبيق بهذا الاسم بالفعل.</string>
+    <string name="apps_error_create_invalid">يجب أن يكون الاسم بين 3 و 64 حرفاً.</string>
+    <string name="apps_error_generic">حدث خطأ. يرجى المحاولة مرة أخرى.</string>
+    <string name="apps_key_copied">تم النسخ</string>
+    <string name="apps_copy">نسخ</string>
+    <string name="apps_assign">تعيين مستخدمين</string>
+    <string name="apps_assign_dialog_title">تعيين مستخدمين إلى %1$s</string>
+    <string name="apps_assign_dialog_submit">حفظ</string>
+    <string name="apps_assigned_none">لا يوجد مستخدمون معينون</string>
+    <string name="apps_assigned_users">تم التعيين إلى %1$s</string>
+    <string name="apps_assign_create_label">تعيين مستخدمين (اختياري)</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">خيارات المطور</string>
+    <string name="simulation_mode">وضع المحاكاة</string>
+    <string name="simulation_mode_hint">استخدم استطلاعات ونتائج وهمية — لا يلزم وجود خادم</string>
+
+    <!-- Common actions -->
+    <string name="next">التالي</string>
+    <string name="rotate">تدوير</string>
+    <string name="loading">جارٍ التحميل…</string>
+    <string name="show_password">إظهار كلمة المرور</string>
+    <string name="hide_password">إخفاء كلمة المرور</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">تاريخ التفعيل</string>
+    <string name="picker_activation_date_time">تاريخ ووقت التفعيل</string>
+    <string name="picker_month">الشهر</string>
+    <string name="picker_day">اليوم</string>
+    <string name="picker_year">السنة</string>
+    <string name="picker_hour">الساعة</string>
+    <string name="picker_minute">الدقيقة</string>
+    <string name="month_1">يناير</string>
+    <string name="month_2">فبراير</string>
+    <string name="month_3">مارس</string>
+    <string name="month_4">أبريل</string>
+    <string name="month_5">مايو</string>
+    <string name="month_6">يونيو</string>
+    <string name="month_7">يوليو</string>
+    <string name="month_8">أغسطس</string>
+    <string name="month_9">سبتمبر</string>
+    <string name="month_10">أكتوبر</string>
+    <string name="month_11">نوفمبر</string>
+    <string name="month_12">ديسمبر</string>
+
+    <!-- Language names -->
+    <string name="lang_en">الإنجليزية</string>
+    <string name="lang_es">الإسبانية</string>
+    <string name="lang_fr">الفرنسية</string>
+    <string name="lang_de">الألمانية</string>
+    <string name="lang_pt">البرتغالية</string>
+    <string name="lang_it">الإيطالية</string>
+    <string name="lang_zh">الصينية (المبسطة)</string>
+    <string name="lang_ja">اليابانية</string>
+    <string name="lang_ko">الكورية</string>
+    <string name="lang_ar">العربية</string>
+    <string name="lang_hi">الهندية</string>
+    <string name="allow_other_label">السماح بإجابة حرة</string>
+    <string name="allow_other_hint">يضيف خيار "أخرى" حيث يمكن للمشاركين كتابة إجابتهم الخاصة</string>
+    <string name="results_other">أخرى (إجابة حرة)</string>
+    <string name="other">أخرى</string>
+    <string name="other_field_info_title">خيار حر</string>
+    <string name="other_field_info">يضيف هذا إلى استطلاعك خيارًا إضافيًا يمكن لمن يجيب أن يكتب فيه إجابته الخاصة. النص الذي تُدخله هنا هو التسمية التي تظهر لهذا الخيار؛ وإذا تركته فارغًا، فسيظهر "أخرى" بشكل افتراضي.</string>
+    <string name="got_it">فهمت</string>
+    <string name="results_write_ins">الإجابات الحرة</string>
+</resources>

@@ -1,0 +1,183 @@
+<resources>
+    <!-- Common -->
+    <string name="back">Zurück</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="cancel">Abbrechen</string>
+
+    <!-- Login -->
+    <string name="login">Anmelden</string>
+    <string name="username">Benutzername</string>
+    <string name="password">Passwort</string>
+    <string name="error_empty_fields">Bitte geben Sie Ihren Benutzernamen und Ihr Passwort ein</string>
+    <string name="error_invalid_credentials">Falscher Benutzername oder falsches Passwort</string>
+    <string name="error_network">Netzwerkfehler, bitte versuchen Sie es erneut</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">Abmelden</string>
+    <string name="new_poll">Neue Umfrage</string>
+    <string name="scheduled_polls">Geplante Umfragen</string>
+    <string name="active_polls">Aktive Umfragen</string>
+    <string name="finished_polls">Abgeschlossene Umfragen</string>
+    <string name="tab_scheduled">Geplant</string>
+    <string name="tab_active">Aktiv</string>
+    <string name="tab_finished">Abgeschlossen</string>
+    <string name="no_finished_polls">Keine abgeschlossenen Umfragen</string>
+    <string name="time_finished">Abgeschlossen</string>
+    <string name="time_starting_now">Startet jetzt</string>
+    <string name="time_starts_in">Startet in %1$s</string>
+    <string name="time_left">Noch %1$s</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ Sprachen hinzufügen</string>
+    <string name="schedule">Planen</string>
+    <string name="release">Veröffentlichen</string>
+    <string name="title_placeholder">Titel</string>
+    <string name="option_placeholder">Option %1$s</string>
+    <string name="poll_duration">Umfragedauer</string>
+    <string name="poll_duration_hint">Wie lange die Umfrage nach dem Start geöffnet bleibt</string>
+    <string name="answer_style">Antwortart</string>
+    <string name="multiple_choice">Mehrfachauswahl</string>
+    <string name="single_choice">Einzelauswahl</string>
+    <string name="multiple_choice_hint">Teilnehmer können beliebig viele Optionen wählen</string>
+    <string name="single_choice_hint">Teilnehmer wählen genau eine Option</string>
+    <string name="poll_language_hint">Diese Umfrage wird nur für Nutzer mit Geräten in %1$s angezeigt</string>
+    <string name="duration_1h">1 Stunde</string>
+    <string name="duration_6h">6 Stunden</string>
+    <string name="duration_1d">1 Tag</string>
+    <string name="duration_3d">3 Tage</string>
+    <string name="duration_1w">1 Woche</string>
+    <string name="error_fill_translation">Füllen Sie mindestens eine Sprachversion mit einer Frage und 2 Optionen aus.</string>
+    <string name="error_failed_create">Umfrage konnte nicht erstellt werden</string>
+    <string name="error_failed_load">Umfragen konnten nicht geladen werden</string>
+
+    <!-- Results -->
+    <string name="poll_results">Umfrageergebnisse</string>
+    <string name="total_responses">Gesamtantworten</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">Keine geplanten Umfragen</string>
+    <string name="no_active_polls">Keine aktiven Umfragen</string>
+
+    <!-- Archive -->
+    <string name="archive">Archivieren</string>
+    <string name="archived_polls">Archivierte Umfragen</string>
+    <string name="no_archived_polls">Keine archivierten Umfragen</string>
+    <string name="per_page">Pro Seite</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Sidebar -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_users">Benutzer</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_archive">Archiv</string>
+    <string name="nav_settings">Einstellungen</string>
+
+    <!-- Settings -->
+    <string name="settings">Einstellungen</string>
+    <string name="settings_language">Dashboard-Sprache</string>
+    <string name="settings_appearance">Erscheinungsbild</string>
+    <string name="settings_dark_mode">Dunkelmodus</string>
+    <string name="settings_dark_mode_hint">Änderungen werden automatisch in Ihrem Browser gespeichert</string>
+
+    <!-- Users -->
+    <string name="users_title">Benutzer</string>
+    <string name="users_members_count">%1$s Mitglieder</string>
+    <string name="invite_user">Benutzer einladen</string>
+    <string name="invite_user_dialog_title">Benutzer einladen</string>
+    <string name="role">Rolle</string>
+    <string name="delete_user_title">Benutzer löschen</string>
+    <string name="delete_user_confirm">Möchten Sie "%1$s" wirklich löschen?</string>
+    <string name="error_generic">Ein Fehler ist aufgetreten</string>
+    <string name="error_failed_load_users">Benutzer konnten nicht geladen werden</string>
+    <string name="error_failed_create_user">Benutzer konnte nicht erstellt werden</string>
+    <string name="error_failed_delete_user">Benutzer konnte nicht gelöscht werden</string>
+    <string name="joined_date">Beigetreten am %1$s</string>
+    <string name="name_header">NAME</string>
+    <string name="email_header">E-MAIL</string>
+    <string name="role_header">ROLLE</string>
+    <string name="status_header">STATUS</string>
+
+    <!-- Apps -->
+    <string name="apps_title">Apps</string>
+    <string name="apps_subtitle">Verwalten Sie die Apps, die mit Ihrem GhostPoll-Server kommunizieren.</string>
+    <string name="apps_create">App erstellen</string>
+    <string name="apps_create_dialog_title">Neue App erstellen</string>
+    <string name="apps_create_dialog_name">App-Name</string>
+    <string name="apps_create_dialog_name_hint">3–64 Zeichen, muss eindeutig sein</string>
+    <string name="apps_create_dialog_submit">Erstellen</string>
+    <string name="apps_create_success">App erstellt. Kopieren Sie den Schlüssel jetzt — es ist der einzige Ort, wo er vollständig angezeigt wird.</string>
+    <string name="apps_empty_title">Noch keine Apps</string>
+    <string name="apps_empty_subtitle">Erstellen Sie Ihre erste App, um einen API-Schlüssel zu erhalten.</string>
+    <string name="apps_row_created_by">Erstellt von %1$s am %2$s</string>
+    <string name="apps_row_rotate">Schlüssel rotieren</string>
+    <string name="apps_row_rotate_confirm">Dies macht den aktuellen Schlüssel ungültig. SDK-Clients, die ihn verwenden, müssen aktualisiert werden. Fortfahren?</string>
+    <string name="apps_row_delete">App löschen</string>
+    <string name="apps_row_delete_confirm">Diese App und ihren Schlüssel dauerhaft löschen? SDK-Clients, die ihn verwenden, funktionieren nicht mehr.</string>
+    <string name="apps_error_load">Apps konnten nicht geladen werden. Bitte erneut versuchen.</string>
+    <string name="apps_error_create_duplicate">Eine App mit diesem Namen existiert bereits.</string>
+    <string name="apps_error_create_invalid">Der Name muss zwischen 3 und 64 Zeichen lang sein.</string>
+    <string name="apps_error_generic">Etwas ist schiefgelaufen. Bitte erneut versuchen.</string>
+    <string name="apps_key_copied">Kopiert</string>
+    <string name="apps_copy">Kopieren</string>
+    <string name="apps_assign">Benutzer zuweisen</string>
+    <string name="apps_assign_dialog_title">Benutzer zu %1$s zuweisen</string>
+    <string name="apps_assign_dialog_submit">Speichern</string>
+    <string name="apps_assigned_none">Keine Benutzer zugewiesen</string>
+    <string name="apps_assigned_users">Zugewiesen an %1$s</string>
+    <string name="apps_assign_create_label">Benutzer zuweisen (optional)</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">Entwickleroptionen</string>
+    <string name="simulation_mode">Simulationsmodus</string>
+    <string name="simulation_mode_hint">Verwendet gefälschte Umfragen und Ergebnisse — kein Server erforderlich</string>
+
+    <!-- Common actions -->
+    <string name="next">Weiter</string>
+    <string name="rotate">Erneuern</string>
+    <string name="loading">Laden…</string>
+    <string name="show_password">Passwort anzeigen</string>
+    <string name="hide_password">Passwort verbergen</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">Aktivierungsdatum</string>
+    <string name="picker_activation_date_time">Aktivierungsdatum und -uhrzeit</string>
+    <string name="picker_month">Monat</string>
+    <string name="picker_day">Tag</string>
+    <string name="picker_year">Jahr</string>
+    <string name="picker_hour">Stunde</string>
+    <string name="picker_minute">Minute</string>
+    <string name="month_1">Januar</string>
+    <string name="month_2">Februar</string>
+    <string name="month_3">März</string>
+    <string name="month_4">April</string>
+    <string name="month_5">Mai</string>
+    <string name="month_6">Juni</string>
+    <string name="month_7">Juli</string>
+    <string name="month_8">August</string>
+    <string name="month_9">September</string>
+    <string name="month_10">Oktober</string>
+    <string name="month_11">November</string>
+    <string name="month_12">Dezember</string>
+
+    <!-- Language names -->
+    <string name="lang_en">Englisch</string>
+    <string name="lang_es">Spanisch</string>
+    <string name="lang_fr">Französisch</string>
+    <string name="lang_de">Deutsch</string>
+    <string name="lang_pt">Portugiesisch</string>
+    <string name="lang_it">Italienisch</string>
+    <string name="lang_zh">Chinesisch (Vereinfacht)</string>
+    <string name="lang_ja">Japanisch</string>
+    <string name="lang_ko">Koreanisch</string>
+    <string name="lang_ar">Arabisch</string>
+    <string name="lang_hi">Hindi</string>
+    <string name="allow_other_label">Freitextantwort zulassen</string>
+    <string name="allow_other_hint">Fügt eine Option "Andere" hinzu, bei der Teilnehmer ihre eigene Antwort eingeben können</string>
+    <string name="results_other">Andere (Freitext)</string>
+    <string name="other">Andere</string>
+    <string name="other_field_info_title">Freitext-Option</string>
+    <string name="other_field_info">Dies fügt Ihrer Umfrage eine zusätzliche Option hinzu, bei der Teilnehmende eine eigene Antwort eingeben können. Der hier eingegebene Text ist die Beschriftung für diese Option – wenn Sie ihn leer lassen, wird standardmäßig "Andere" verwendet.</string>
+    <string name="got_it">Verstanden</string>
+    <string name="results_write_ins">Freitextantworten</string>
+</resources>

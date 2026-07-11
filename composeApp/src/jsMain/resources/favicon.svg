@@ -1,0 +1,25 @@
+<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+
+    <!-- Dark navy rounded-square background -->
+    <rect fill="#0E1F2F" height="32" rx="6" width="32" />
+
+    <!--
+      Concept: "the hidden vote"
+
+      Two solid cerulean horizontal bars = visible aggregate poll results.
+      One dashed white horizontal bar    = an individual vote that was counted
+                                           but can never be traced back —
+                                           a ghost in the data.
+    -->
+
+    <!-- Solid bar 1 — aggregate result for option A -->
+    <rect fill="#247BA0" height="6" rx="2" width="18" x="4" y="5" />
+
+    <!-- Ghost bar — the anonymous vote (longest: they voted for the leader) -->
+    <rect fill="none" height="6" rx="2" stroke="#F6F8FF" stroke-dasharray="2.5 2" stroke-width="1.5"
+        width="24" x="4" y="13" />
+
+    <!-- Solid bar 2 — aggregate result for option C -->
+    <rect fill="#247BA0" height="6" rx="2" width="12" x="4" y="21" />
+
+</svg>

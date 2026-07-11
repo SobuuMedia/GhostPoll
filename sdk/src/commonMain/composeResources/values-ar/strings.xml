@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="done">تم</string>
+    <string name="cancel">إلغاء</string>
+    <string name="other">أخرى</string>
+    <string name="other_hint">اكتب إجابتك</string>
+</resources>

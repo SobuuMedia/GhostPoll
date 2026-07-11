@@ -1,0 +1,183 @@
+<resources>
+    <!-- Common -->
+    <string name="back">戻る</string>
+    <string name="retry">再試行</string>
+    <string name="cancel">キャンセル</string>
+
+    <!-- Login -->
+    <string name="login">ログイン</string>
+    <string name="username">ユーザー名</string>
+    <string name="password">パスワード</string>
+    <string name="error_empty_fields">ユーザー名とパスワードを入力してください</string>
+    <string name="error_invalid_credentials">ユーザー名またはパスワードが正しくありません</string>
+    <string name="error_network">ネットワークエラーが発生しました。再試行してください</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">ログアウト</string>
+    <string name="new_poll">新規アンケート</string>
+    <string name="scheduled_polls">予定中のアンケート</string>
+    <string name="active_polls">実施中のアンケート</string>
+    <string name="finished_polls">終了したアンケート</string>
+    <string name="tab_scheduled">予定中</string>
+    <string name="tab_active">実施中</string>
+    <string name="tab_finished">終了</string>
+    <string name="no_finished_polls">終了したアンケートはありません</string>
+    <string name="time_finished">終了</string>
+    <string name="time_starting_now">まもなく開始</string>
+    <string name="time_starts_in">%1$s後に開始</string>
+    <string name="time_left">残り%1$s</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ 言語を追加</string>
+    <string name="schedule">予約</string>
+    <string name="release">公開</string>
+    <string name="title_placeholder">タイトル</string>
+    <string name="option_placeholder">選択肢 %1$s</string>
+    <string name="poll_duration">アンケートの期間</string>
+    <string name="poll_duration_hint">開始後にアンケートが開いている期間</string>
+    <string name="answer_style">回答形式</string>
+    <string name="multiple_choice">複数選択</string>
+    <string name="single_choice">単一選択</string>
+    <string name="multiple_choice_hint">回答者は複数の選択肢を選べます</string>
+    <string name="single_choice_hint">回答者はひとつの選択肢のみ選択します</string>
+    <string name="poll_language_hint">このアンケートは%1$sのデバイスを使用するユーザーのみに表示されます</string>
+    <string name="duration_1h">1時間</string>
+    <string name="duration_6h">6時間</string>
+    <string name="duration_1d">1日</string>
+    <string name="duration_3d">3日</string>
+    <string name="duration_1w">1週間</string>
+    <string name="error_fill_translation">少なくとも1つの言語バージョンに質問と2つの選択肢を入力してください。</string>
+    <string name="error_failed_create">アンケートの作成に失敗しました</string>
+    <string name="error_failed_load">アンケートの読み込みに失敗しました</string>
+
+    <!-- Results -->
+    <string name="poll_results">アンケート結果</string>
+    <string name="total_responses">総回答数</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">予定中のアンケートはありません</string>
+    <string name="no_active_polls">実施中のアンケートはありません</string>
+
+    <!-- Archive -->
+    <string name="archive">アーカイブ</string>
+    <string name="archived_polls">アーカイブ済みアンケート</string>
+    <string name="no_archived_polls">アーカイブはありません</string>
+    <string name="per_page">件/ページ</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Sidebar -->
+    <string name="nav_dashboard">ダッシュボード</string>
+    <string name="nav_users">ユーザー</string>
+    <string name="nav_apps">アプリ</string>
+    <string name="nav_archive">アーカイブ</string>
+    <string name="nav_settings">設定</string>
+
+    <!-- Settings -->
+    <string name="settings">設定</string>
+    <string name="settings_language">ダッシュボードの言語</string>
+    <string name="settings_appearance">外観</string>
+    <string name="settings_dark_mode">ダークモード</string>
+    <string name="settings_dark_mode_hint">変更はブラウザに自動保存されます</string>
+
+    <!-- Users -->
+    <string name="users_title">ユーザー</string>
+    <string name="users_members_count">%1$s人のメンバー</string>
+    <string name="invite_user">ユーザーを招待</string>
+    <string name="invite_user_dialog_title">ユーザーを招待</string>
+    <string name="role">役割</string>
+    <string name="delete_user_title">ユーザーを削除</string>
+    <string name="delete_user_confirm">"%1$s"を削除してもよろしいですか？</string>
+    <string name="error_generic">エラーが発生しました</string>
+    <string name="error_failed_load_users">ユーザーの読み込みに失敗しました</string>
+    <string name="error_failed_create_user">ユーザーの作成に失敗しました</string>
+    <string name="error_failed_delete_user">ユーザーの削除に失敗しました</string>
+    <string name="joined_date">%1$sに参加</string>
+    <string name="name_header">名前</string>
+    <string name="email_header">メール</string>
+    <string name="role_header">役割</string>
+    <string name="status_header">ステータス</string>
+
+    <!-- Apps -->
+    <string name="apps_title">アプリ</string>
+    <string name="apps_subtitle">GhostPollサーバーと通信するアプリを管理します。</string>
+    <string name="apps_create">アプリを作成</string>
+    <string name="apps_create_dialog_title">新しいアプリを作成</string>
+    <string name="apps_create_dialog_name">アプリ名</string>
+    <string name="apps_create_dialog_name_hint">3〜64文字、一意である必要があります</string>
+    <string name="apps_create_dialog_submit">作成</string>
+    <string name="apps_create_success">アプリが作成されました。今すぐキーをコピーしてください — 完全な形で表示される唯一の場所です。</string>
+    <string name="apps_empty_title">アプリがありません</string>
+    <string name="apps_empty_subtitle">APIキーを発行するために最初のアプリを作成してください。</string>
+    <string name="apps_row_created_by">%2$sに%1$sが作成</string>
+    <string name="apps_row_rotate">キーをローテート</string>
+    <string name="apps_row_rotate_confirm">これにより現在のキーが無効になります。これを使用しているSDKクライアントは更新する必要があります。続行しますか？</string>
+    <string name="apps_row_delete">アプリを削除</string>
+    <string name="apps_row_delete_confirm">このアプリとそのキーを完全に削除しますか？これを使用しているSDKクライアントは動作しなくなります。</string>
+    <string name="apps_error_load">アプリを読み込めませんでした。もう一度お試しください。</string>
+    <string name="apps_error_create_duplicate">同じ名前のアプリが既に存在します。</string>
+    <string name="apps_error_create_invalid">名は3〜64文字である必要があります。</string>
+    <string name="apps_error_generic">エラーが発生しました。もう一度お試しください。</string>
+    <string name="apps_key_copied">コピーしました</string>
+    <string name="apps_copy">コピー</string>
+    <string name="apps_assign">ユーザーを割り当て</string>
+    <string name="apps_assign_dialog_title">%1$sにユーザーを割り当て</string>
+    <string name="apps_assign_dialog_submit">保存</string>
+    <string name="apps_assigned_none">割り当てられたユーザーはいません</string>
+    <string name="apps_assigned_users">%1$sに割り当て済み</string>
+    <string name="apps_assign_create_label">ユーザーを割り当て（任意）</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">開発者オプション</string>
+    <string name="simulation_mode">シミュレーションモード</string>
+    <string name="simulation_mode_hint">サーバーなしで偽のアンケートと結果を使用します</string>
+
+    <!-- Common actions -->
+    <string name="next">次へ</string>
+    <string name="rotate">ローテート</string>
+    <string name="loading">読み込み中…</string>
+    <string name="show_password">パスワードを表示</string>
+    <string name="hide_password">パスワードを非表示</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">有効化日</string>
+    <string name="picker_activation_date_time">有効化日時</string>
+    <string name="picker_month">月</string>
+    <string name="picker_day">日</string>
+    <string name="picker_year">年</string>
+    <string name="picker_hour">時</string>
+    <string name="picker_minute">分</string>
+    <string name="month_1">1月</string>
+    <string name="month_2">2月</string>
+    <string name="month_3">3月</string>
+    <string name="month_4">4月</string>
+    <string name="month_5">5月</string>
+    <string name="month_6">6月</string>
+    <string name="month_7">7月</string>
+    <string name="month_8">8月</string>
+    <string name="month_9">9月</string>
+    <string name="month_10">10月</string>
+    <string name="month_11">11月</string>
+    <string name="month_12">12月</string>
+
+    <!-- Language names -->
+    <string name="lang_en">英語</string>
+    <string name="lang_es">スペイン語</string>
+    <string name="lang_fr">フランス語</string>
+    <string name="lang_de">ドイツ語</string>
+    <string name="lang_pt">ポルトガル語</string>
+    <string name="lang_it">イタリア語</string>
+    <string name="lang_zh">中国語（簡体字）</string>
+    <string name="lang_ja">日本語</string>
+    <string name="lang_ko">韓国語</string>
+    <string name="lang_ar">アラビア語</string>
+    <string name="lang_hi">ヒンディー語</string>
+    <string name="allow_other_label">自由記入の回答を許可</string>
+    <string name="allow_other_hint">回答者が自分の答えを入力できる「その他」オプションを追加します</string>
+    <string name="results_other">その他（自由記入）</string>
+    <string name="other">その他</string>
+    <string name="other_field_info_title">自由記述の選択肢</string>
+    <string name="other_field_info">アンケートに選択肢を1つ追加します。これを選んだ回答者は自分で回答を入力できます。ここに入力したテキストはその選択肢のラベルとして表示されます。空欄のままにすると、既定で「その他」と表示されます。</string>
+    <string name="got_it">了解</string>
+    <string name="results_write_ins">自由記入の回答</string>
+</resources>

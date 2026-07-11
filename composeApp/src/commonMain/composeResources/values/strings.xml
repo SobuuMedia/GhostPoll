@@ -1,0 +1,227 @@
+<resources>
+    <!-- Common -->
+    <string name="back">Back</string>
+    <string name="retry">Retry</string>
+    <string name="cancel">Cancel</string>
+    <string name="create">Create</string>
+    <string name="delete">Delete</string>
+
+    <!-- Login -->
+    <string name="login">Log in</string>
+    <string name="username">Username</string>
+    <string name="password">Password</string>
+    <string name="error_empty_fields">Please enter your username and password</string>
+    <string name="error_invalid_credentials">Incorrect username or password</string>
+    <string name="error_network">Network error, please try again</string>
+
+    <!-- App -->
+    <string name="app_name">GhostPoll</string>
+
+    <!-- Sidebar -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_users">Users</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_archive">Archive</string>
+    <string name="nav_settings">Settings</string>
+    <string name="logout">Log out</string>
+
+    <!-- Home -->
+    <string name="new_poll">New poll</string>
+    <string name="scheduled_polls">Scheduled polls</string>
+    <string name="active_polls">Active polls</string>
+    <string name="finished_polls">Finished polls</string>
+    <string name="tab_scheduled">Scheduled</string>
+    <string name="tab_active">Active</string>
+    <string name="tab_finished">Finished</string>
+    <string name="no_scheduled_polls">There are no scheduled polls</string>
+    <string name="no_active_polls">There are no active polls</string>
+    <string name="no_finished_polls">There are no finished polls</string>
+    <string name="time_finished">Finished</string>
+    <string name="time_starting_now">Starting now</string>
+    <string name="time_starts_in">Starts in %1$s</string>
+    <string name="time_left">%1$s left</string>
+
+    <!-- Create poll -->
+    <string name="create_poll_title">New Poll</string>
+    <string name="create_poll_subtitle">Create one poll in multiple languages</string>
+    <string name="save_draft">Save Draft</string>
+    <string name="publish_now">Publish now</string>
+    <string name="preview">Preview</string>
+    <string name="add_language">Add language</string>
+    <string name="base_language_hint">Base language — options count is set here</string>
+    <string name="base_label">BASE</string>
+    <string name="question_label">QUESTION</string>
+    <string name="answer_options_label">ANSWER OPTIONS</string>
+    <string name="add_option">Add option</string>
+    <string name="publish_section">PUBLISH</string>
+    <string name="languages_section">LANGUAGES</string>
+    <string name="add_languages">+ Add languages</string>
+    <string name="schedule">Schedule</string>
+    <string name="release">Release</string>
+    <string name="title_placeholder">Title</string>
+    <string name="option_placeholder">Option %1$s</string>
+    <string name="poll_duration">Poll duration</string>
+    <string name="poll_duration_hint">How long the poll stays open after it starts</string>
+    <string name="answer_style">Answer style</string>
+    <string name="multiple_choice">Multiple choice</string>
+    <string name="single_choice">Single choice</string>
+    <string name="multiple_choice_hint">Respondents can pick any number of options</string>
+    <string name="single_choice_hint">Respondents pick exactly one option</string>
+    <string name="allow_other_label">Allow write-in answer</string>
+    <string name="allow_other_hint">Adds an "Other" option where respondents can type their own answer</string>
+    <string name="results_other">Other (write-in)</string>
+    <string name="other">Other</string>
+    <string name="other_field_info_title">Write-in option</string>
+    <string name="other_field_info">This adds an extra option to your poll where respondents can type their own answer. The text you enter here is the label shown for that option — if you leave it blank, it defaults to "Other".</string>
+    <string name="got_it">Got it</string>
+    <string name="results_write_ins">Write-in answers</string>
+    <string name="poll_language_hint">This poll will be displayed only for users with devices in %1$s</string>
+    <string name="duration_1h">1 hour</string>
+    <string name="duration_6h">6 hours</string>
+    <string name="duration_1d">1 day</string>
+    <string name="duration_3d">3 days</string>
+    <string name="duration_1w">1 week</string>
+    <string name="error_fill_translation">Fill in at least one language version with a question and 2 options.</string>
+    <string name="error_failed_create">Failed to create poll</string>
+    <string name="all_apps">All apps</string>
+    <string name="target_app">App</string>
+    <string name="target_app_hint">Only this app will receive the poll</string>
+    <string name="select_app_placeholder">Select an app</string>
+    <string name="error_select_app">Choose which app this poll is for.</string>
+    <string name="error_no_apps_available">Create an app first, then you can target polls to it.</string>
+    <string name="error_failed_load">Failed to load polls</string>
+    <string name="error_failed_load_results">Failed to load results</string>
+
+    <!-- Results -->
+    <string name="poll_results">Poll Results</string>
+    <string name="total_responses">Total responses</string>
+    <string name="by_language">By language</string>
+
+    <!-- Archive -->
+    <string name="archive">Archive</string>
+    <string name="archived_polls">Archived polls</string>
+    <string name="no_archived_polls">No archived polls</string>
+    <string name="per_page">Per page</string>
+    <string name="page_of">%1$s / %2$s</string>
+    <string name="created_at">Created</string>
+    <string name="finished_at">Finished</string>
+    <string name="archived_at">Archived</string>
+    <string name="by_user">by %1$s</string>
+    <string name="by_removed_user">by removed user</string>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="settings_subtitle">Your personal preferences</string>
+    <string name="settings_language">Dashboard language</string>
+    <string name="settings_language_hint">The language used throughout the GhostPoll interface</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_dark_mode">Dark mode</string>
+    <string name="settings_dark_mode_hint">Changes are saved automatically in your browser</string>
+    <string name="settings_compact_mode">Compact mode</string>
+    <string name="settings_compact_mode_hint">Reduces spacing for a denser layout</string>
+    <string name="settings_poll_defaults">Poll defaults</string>
+    <string name="settings_poll_defaults_hint">Pre-fill these values when creating a new poll</string>
+    <string name="settings_default_duration">Default duration</string>
+    <string name="settings_default_duration_hint">How long polls run before closing automatically</string>
+    <string name="settings_default_answer_type">Default answer type</string>
+    <string name="settings_default_answer_type_hint">Respondents pick exactly one or any number of options</string>
+
+    <!-- Users -->
+    <string name="users_title">Users</string>
+    <string name="users_members_count">%1$s members</string>
+    <string name="invite_user">Invite User</string>
+    <string name="invite_user_dialog_title">Invite User</string>
+    <string name="role">Role</string>
+    <string name="delete_user_title">Delete User</string>
+    <string name="delete_user_confirm">Are you sure you want to delete "%1$s"?</string>
+    <string name="error_generic">An error occurred</string>
+    <string name="error_failed_load_users">Failed to load users</string>
+    <string name="error_failed_create_user">Failed to create user</string>
+    <string name="error_failed_delete_user">Failed to delete user</string>
+    <string name="joined_date">Joined %1$s</string>
+    <string name="name_header">NAME</string>
+    <string name="email_header">EMAIL</string>
+    <string name="role_header">ROLE</string>
+    <string name="status_header">STATUS</string>
+
+    <!-- Apps -->
+    <string name="apps_title">Apps</string>
+    <string name="apps_subtitle">Manage the apps that talk to your GhostPoll server.</string>
+    <string name="apps_create">Create app</string>
+    <string name="apps_create_dialog_title">Create new app</string>
+    <string name="apps_create_dialog_name">App name</string>
+    <string name="apps_create_dialog_name_hint">3–64 characters, must be unique</string>
+    <string name="apps_create_dialog_submit">Create</string>
+    <string name="apps_create_success">App created. Copy the key now — it\'s the only place it\'s shown in full.</string>
+    <string name="apps_empty_title">No apps yet</string>
+    <string name="apps_empty_subtitle">Create your first app to issue an API key.</string>
+    <string name="apps_row_created_by">Created by %1$s on %2$s</string>
+    <string name="apps_row_rotate">Rotate key</string>
+    <string name="apps_row_rotate_confirm">This will invalidate the current key. SDK clients using it must be updated. Continue?</string>
+    <string name="apps_row_delete">Delete app</string>
+    <string name="apps_row_delete_confirm">Permanently delete this app and its key? SDK clients using it will stop working.</string>
+    <string name="apps_error_load">Could not load apps. Please try again.</string>
+    <string name="apps_error_create_duplicate">An app with that name already exists.</string>
+    <string name="apps_error_create_invalid">Name must be between 3 and 64 characters.</string>
+    <string name="apps_error_generic">Something went wrong. Please try again.</string>
+    <string name="apps_key_copied">Copied</string>
+    <string name="apps_copy">Copy</string>
+    <string name="apps_assign">Assign users</string>
+    <string name="apps_assign_dialog_title">Assign users to %1$s</string>
+    <string name="apps_assign_dialog_submit">Save</string>
+    <string name="apps_assigned_none">No users assigned</string>
+    <string name="apps_assigned_users">Assigned to %1$s</string>
+    <string name="apps_assign_create_label">Assign users (optional)</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">Developer options</string>
+    <string name="dev_options_label">DEV</string>
+    <string name="simulation_mode">Simulation mode</string>
+    <string name="simulation_mode_hint">Use fake polls and results — no server required</string>
+
+    <!-- Common actions -->
+    <string name="next">Next</string>
+    <string name="rotate">Rotate</string>
+    <string name="loading">Loading…</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
+
+    <!-- Accessibility -->
+    <string name="cd_menu">Menu</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_delete_user">Delete user</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">Activation date</string>
+    <string name="picker_activation_date_time">Activation date &amp; time</string>
+    <string name="picker_month">Month</string>
+    <string name="picker_day">Day</string>
+    <string name="picker_year">Year</string>
+    <string name="picker_hour">Hour</string>
+    <string name="picker_minute">Minute</string>
+    <string name="month_1">January</string>
+    <string name="month_2">February</string>
+    <string name="month_3">March</string>
+    <string name="month_4">April</string>
+    <string name="month_5">May</string>
+    <string name="month_6">June</string>
+    <string name="month_7">July</string>
+    <string name="month_8">August</string>
+    <string name="month_9">September</string>
+    <string name="month_10">October</string>
+    <string name="month_11">November</string>
+    <string name="month_12">December</string>
+
+    <!-- Language names -->
+    <string name="lang_en">English</string>
+    <string name="lang_es">Spanish</string>
+    <string name="lang_fr">French</string>
+    <string name="lang_de">German</string>
+    <string name="lang_pt">Portuguese</string>
+    <string name="lang_it">Italian</string>
+    <string name="lang_zh">Chinese (Simplified)</string>
+    <string name="lang_ja">Japanese</string>
+    <string name="lang_ko">Korean</string>
+    <string name="lang_ar">Arabic</string>
+    <string name="lang_hi">Hindi</string>
+</resources>

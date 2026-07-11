@@ -1,0 +1,12 @@
+<svg viewBox="0 0 60 40"
+    xmlns="http://www.w3.org/2000/svg">
+    <rect
+        fill="#AA151B"
+        height="40"
+        width="60" />
+    <rect
+        fill="#F1BF00"
+        height="20"
+        width="60"
+        y="10" />
+</svg>

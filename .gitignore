@@ -1,0 +1,39 @@
+*.iml
+.kotlin
+.gradle
+**/build/
+xcuserdata
+!src/**/build/
+local.properties
+.idea
+.DS_Store
+captures
+.externalNativeBuild
+.cxx
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+node_modules/
+
+# Website (Next.js)
+website/.env
+website/.env.local
+website/.next/
+
+# PHP hosting — track source files, but never commit real credentials
+php-hosting/config.php
+
+# Environment files with secrets
+.env
+
+# SQLite databases — never commit data (may contain admin password hashes)
+*.db
+
+# Local AI tooling / personal notes (reveal local paths; not for the public repo)
+.opencode/
+.agents/
+.claude/
+FOUND_ISSUES.md

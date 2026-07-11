@@ -1,0 +1,183 @@
+<resources>
+    <!-- Common -->
+    <string name="back">Retour</string>
+    <string name="retry">Réessayer</string>
+    <string name="cancel">Annuler</string>
+
+    <!-- Login -->
+    <string name="login">Se connecter</string>
+    <string name="username">Nom d\'utilisateur</string>
+    <string name="password">Mot de passe</string>
+    <string name="error_empty_fields">Veuillez entrer votre nom d\'utilisateur et votre mot de passe</string>
+    <string name="error_invalid_credentials">Nom d\'utilisateur ou mot de passe incorrect</string>
+    <string name="error_network">Erreur réseau, veuillez réessayer</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">Se déconnecter</string>
+    <string name="new_poll">Nouveau sondage</string>
+    <string name="scheduled_polls">Sondages planifiés</string>
+    <string name="active_polls">Sondages actifs</string>
+    <string name="finished_polls">Sondages terminés</string>
+    <string name="tab_scheduled">Planifiés</string>
+    <string name="tab_active">Actifs</string>
+    <string name="tab_finished">Terminés</string>
+    <string name="no_finished_polls">Aucun sondage terminé</string>
+    <string name="time_finished">Terminé</string>
+    <string name="time_starting_now">Commence maintenant</string>
+    <string name="time_starts_in">Commence dans %1$s</string>
+    <string name="time_left">%1$s restant</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ Ajouter des langues</string>
+    <string name="schedule">Planifier</string>
+    <string name="release">Publier</string>
+    <string name="title_placeholder">Titre</string>
+    <string name="option_placeholder">Option %1$s</string>
+    <string name="poll_duration">Durée du sondage</string>
+    <string name="poll_duration_hint">Durée pendant laquelle le sondage reste ouvert après son démarrage</string>
+    <string name="answer_style">Style de réponse</string>
+    <string name="multiple_choice">Choix multiple</string>
+    <string name="single_choice">Choix unique</string>
+    <string name="multiple_choice_hint">Les répondants peuvent choisir plusieurs options</string>
+    <string name="single_choice_hint">Les répondants choisissent exactement une option</string>
+    <string name="poll_language_hint">Ce sondage ne sera affiché qu\'aux utilisateurs dont les appareils sont en %1$s</string>
+    <string name="duration_1h">1 heure</string>
+    <string name="duration_6h">6 heures</string>
+    <string name="duration_1d">1 jour</string>
+    <string name="duration_3d">3 jours</string>
+    <string name="duration_1w">1 semaine</string>
+    <string name="error_fill_translation">Remplissez au moins une version en langue avec une question et 2 options.</string>
+    <string name="error_failed_create">Échec de la création du sondage</string>
+    <string name="error_failed_load">Échec du chargement des sondages</string>
+
+    <!-- Results -->
+    <string name="poll_results">Résultats du sondage</string>
+    <string name="total_responses">Total des réponses</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">Aucun sondage planifié</string>
+    <string name="no_active_polls">Aucun sondage actif</string>
+
+    <!-- Archive -->
+    <string name="archive">Archiver</string>
+    <string name="archived_polls">Sondages archivés</string>
+    <string name="no_archived_polls">Aucun sondage archivé</string>
+    <string name="per_page">Par page</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Sidebar -->
+    <string name="nav_dashboard">Tableau de bord</string>
+    <string name="nav_users">Utilisateurs</string>
+    <string name="nav_apps">Applications</string>
+    <string name="nav_archive">Archives</string>
+    <string name="nav_settings">Paramètres</string>
+
+    <!-- Settings -->
+    <string name="settings">Paramètres</string>
+    <string name="settings_language">Langue du tableau de bord</string>
+    <string name="settings_appearance">Apparence</string>
+    <string name="settings_dark_mode">Mode sombre</string>
+    <string name="settings_dark_mode_hint">Les modifications sont enregistrées automatiquement dans votre navigateur</string>
+
+    <!-- Users -->
+    <string name="users_title">Utilisateurs</string>
+    <string name="users_members_count">%1$s membres</string>
+    <string name="invite_user">Inviter un utilisateur</string>
+    <string name="invite_user_dialog_title">Inviter un utilisateur</string>
+    <string name="role">Rôle</string>
+    <string name="delete_user_title">Supprimer l\'utilisateur</string>
+    <string name="delete_user_confirm">Êtes-vous sûr de vouloir supprimer "%1$s" ?</string>
+    <string name="error_generic">Une erreur s\'est produite</string>
+    <string name="error_failed_load_users">Échec du chargement des utilisateurs</string>
+    <string name="error_failed_create_user">Échec de la création de l\'utilisateur</string>
+    <string name="error_failed_delete_user">Échec de la suppression de l\'utilisateur</string>
+    <string name="joined_date">Inscrit le %1$s</string>
+    <string name="name_header">NOM</string>
+    <string name="email_header">E-MAIL</string>
+    <string name="role_header">RÔLE</string>
+    <string name="status_header">STATUT</string>
+
+    <!-- Apps -->
+    <string name="apps_title">Applications</string>
+    <string name="apps_subtitle">Gérez les applications qui communiquent avec votre serveur GhostPoll.</string>
+    <string name="apps_create">Créer une application</string>
+    <string name="apps_create_dialog_title">Créer une nouvelle application</string>
+    <string name="apps_create_dialog_name">Nom de l\'application</string>
+    <string name="apps_create_dialog_name_hint">3–64 caractères, doit être unique</string>
+    <string name="apps_create_dialog_submit">Créer</string>
+    <string name="apps_create_success">Application créée. Copiez la clé maintenant — c\'est le seul endroit où elle est affichée en entier.</string>
+    <string name="apps_empty_title">Aucune application</string>
+    <string name="apps_empty_subtitle">Créez votre première application pour générer une clé API.</string>
+    <string name="apps_row_created_by">Créée par %1$s le %2$s</string>
+    <string name="apps_row_rotate">Faire pivoter la clé</string>
+    <string name="apps_row_rotate_confirm">Cela invalidera la clé actuelle. Les clients SDK utilisant cette clé devront être mis à jour. Continuer ?</string>
+    <string name="apps_row_delete">Supprimer l\'application</string>
+    <string name="apps_row_delete_confirm">Supprimer définitivement cette application et sa clé ? Les clients SDK utilisant cette clé cesseront de fonctionner.</string>
+    <string name="apps_error_load">Impossible de charger les applications. Veuillez réessayer.</string>
+    <string name="apps_error_create_duplicate">Une application avec ce nom existe déjà.</string>
+    <string name="apps_error_create_invalid">Le nom doit contenir entre 3 et 64 caractères.</string>
+    <string name="apps_error_generic">Une erreur s\'est produite. Veuillez réessayer.</string>
+    <string name="apps_key_copied">Copié</string>
+    <string name="apps_copy">Copier</string>
+    <string name="apps_assign">Attribuer des utilisateurs</string>
+    <string name="apps_assign_dialog_title">Attribuer des utilisateurs à %1$s</string>
+    <string name="apps_assign_dialog_submit">Enregistrer</string>
+    <string name="apps_assigned_none">Aucun utilisateur attribué</string>
+    <string name="apps_assigned_users">Attribué à %1$s</string>
+    <string name="apps_assign_create_label">Attribuer des utilisateurs (optionnel)</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">Options développeur</string>
+    <string name="simulation_mode">Mode simulation</string>
+    <string name="simulation_mode_hint">Utilise des sondages et résultats fictifs — aucun serveur requis</string>
+
+    <!-- Common actions -->
+    <string name="next">Suivant</string>
+    <string name="rotate">Rotation</string>
+    <string name="loading">Chargement…</string>
+    <string name="show_password">Afficher le mot de passe</string>
+    <string name="hide_password">Masquer le mot de passe</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">Date d\'activation</string>
+    <string name="picker_activation_date_time">Date et heure d\'activation</string>
+    <string name="picker_month">Mois</string>
+    <string name="picker_day">Jour</string>
+    <string name="picker_year">Année</string>
+    <string name="picker_hour">Heure</string>
+    <string name="picker_minute">Minute</string>
+    <string name="month_1">Janvier</string>
+    <string name="month_2">Février</string>
+    <string name="month_3">Mars</string>
+    <string name="month_4">Avril</string>
+    <string name="month_5">Mai</string>
+    <string name="month_6">Juin</string>
+    <string name="month_7">Juillet</string>
+    <string name="month_8">Août</string>
+    <string name="month_9">Septembre</string>
+    <string name="month_10">Octobre</string>
+    <string name="month_11">Novembre</string>
+    <string name="month_12">Décembre</string>
+
+    <!-- Language names -->
+    <string name="lang_en">Anglais</string>
+    <string name="lang_es">Espagnol</string>
+    <string name="lang_fr">Français</string>
+    <string name="lang_de">Allemand</string>
+    <string name="lang_pt">Portugais</string>
+    <string name="lang_it">Italien</string>
+    <string name="lang_zh">Chinois (simplifié)</string>
+    <string name="lang_ja">Japonais</string>
+    <string name="lang_ko">Coréen</string>
+    <string name="lang_ar">Arabe</string>
+    <string name="lang_hi">Hindi</string>
+    <string name="allow_other_label">Autoriser une réponse libre</string>
+    <string name="allow_other_hint">Ajoute une option « Autre » où les répondants peuvent saisir leur propre réponse</string>
+    <string name="results_other">Autre (réponse libre)</string>
+    <string name="other">Autre</string>
+    <string name="other_field_info_title">Option libre</string>
+    <string name="other_field_info">Cela ajoute à votre sondage une option supplémentaire dans laquelle les personnes qui répondent peuvent saisir leur propre réponse. Le texte que vous saisissez ici est l\'intitulé affiché pour cette option ; si vous le laissez vide, « Autre » sera utilisé par défaut.</string>
+    <string name="got_it">Compris</string>
+    <string name="results_write_ins">Réponses libres</string>
+</resources>

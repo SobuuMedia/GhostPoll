@@ -1,0 +1,183 @@
+<resources>
+    <!-- Common -->
+    <string name="back">返回</string>
+    <string name="retry">重试</string>
+    <string name="cancel">取消</string>
+
+    <!-- Login -->
+    <string name="login">登录</string>
+    <string name="username">用户名</string>
+    <string name="password">密码</string>
+    <string name="error_empty_fields">请输入用户名和密码</string>
+    <string name="error_invalid_credentials">用户名或密码错误</string>
+    <string name="error_network">网络错误，请重试</string>
+
+    <!-- Home -->
+    <string name="app_name">GhostPoll</string>
+    <string name="logout">退出登录</string>
+    <string name="new_poll">新建问卷</string>
+    <string name="scheduled_polls">计划中的问卷</string>
+    <string name="active_polls">进行中的问卷</string>
+    <string name="finished_polls">已结束的问卷</string>
+    <string name="tab_scheduled">计划中</string>
+    <string name="tab_active">进行中</string>
+    <string name="tab_finished">已结束</string>
+    <string name="no_finished_polls">暂无已结束的问卷</string>
+    <string name="time_finished">已结束</string>
+    <string name="time_starting_now">即将开始</string>
+    <string name="time_starts_in">%1$s后开始</string>
+    <string name="time_left">剩余%1$s</string>
+
+    <!-- Create poll -->
+    <string name="add_languages">+ 添加语言</string>
+    <string name="schedule">排期</string>
+    <string name="release">发布</string>
+    <string name="title_placeholder">标题</string>
+    <string name="option_placeholder">选项 %1$s</string>
+    <string name="poll_duration">问卷时长</string>
+    <string name="poll_duration_hint">问卷开始后保持开放的时间</string>
+    <string name="answer_style">答题方式</string>
+    <string name="multiple_choice">多选</string>
+    <string name="single_choice">单选</string>
+    <string name="multiple_choice_hint">受访者可以选择多个选项</string>
+    <string name="single_choice_hint">受访者只能选择一个选项</string>
+    <string name="poll_language_hint">此问卷仅展示给设备语言为%1$s的用户</string>
+    <string name="duration_1h">1小时</string>
+    <string name="duration_6h">6小时</string>
+    <string name="duration_1d">1天</string>
+    <string name="duration_3d">3天</string>
+    <string name="duration_1w">1周</string>
+    <string name="error_fill_translation">请至少填写一种语言版本的问题和2个选项。</string>
+    <string name="error_failed_create">创建问卷失败</string>
+    <string name="error_failed_load">加载问卷失败</string>
+
+    <!-- Results -->
+    <string name="poll_results">问卷结果</string>
+    <string name="total_responses">总回答数</string>
+
+    <!-- Home (missing) -->
+    <string name="no_scheduled_polls">暂无计划中的问卷</string>
+    <string name="no_active_polls">暂无进行中的问卷</string>
+
+    <!-- Archive -->
+    <string name="archive">归档</string>
+    <string name="archived_polls">已归档的问卷</string>
+    <string name="no_archived_polls">暂无已归档的问卷</string>
+    <string name="per_page">每页</string>
+    <string name="page_of">%1$s / %2$s</string>
+
+    <!-- Sidebar -->
+    <string name="nav_dashboard">仪表板</string>
+    <string name="nav_users">用户</string>
+    <string name="nav_apps">应用</string>
+    <string name="nav_archive">归档</string>
+    <string name="nav_settings">设置</string>
+
+    <!-- Settings -->
+    <string name="settings">设置</string>
+    <string name="settings_language">仪表板语言</string>
+    <string name="settings_appearance">外观</string>
+    <string name="settings_dark_mode">深色模式</string>
+    <string name="settings_dark_mode_hint">更改将自动保存在您的浏览器中</string>
+
+    <!-- Users -->
+    <string name="users_title">用户</string>
+    <string name="users_members_count">%1$s 位成员</string>
+    <string name="invite_user">邀请用户</string>
+    <string name="invite_user_dialog_title">邀请用户</string>
+    <string name="role">角色</string>
+    <string name="delete_user_title">删除用户</string>
+    <string name="delete_user_confirm">您确定要删除"%1$s"吗？</string>
+    <string name="error_generic">发生错误</string>
+    <string name="error_failed_load_users">无法加载用户</string>
+    <string name="error_failed_create_user">无法创建用户</string>
+    <string name="error_failed_delete_user">无法删除用户</string>
+    <string name="joined_date">于 %1$s 加入</string>
+    <string name="name_header">姓名</string>
+    <string name="email_header">邮箱</string>
+    <string name="role_header">角色</string>
+    <string name="status_header">状态</string>
+
+    <!-- Apps -->
+    <string name="apps_title">应用</string>
+    <string name="apps_subtitle">管理与您的 GhostPoll 服务器通信的应用。</string>
+    <string name="apps_create">创建应用</string>
+    <string name="apps_create_dialog_title">创建新应用</string>
+    <string name="apps_create_dialog_name">应用名称</string>
+    <string name="apps_create_dialog_name_hint">3–64 个字符，必须唯一</string>
+    <string name="apps_create_dialog_submit">创建</string>
+    <string name="apps_create_success">应用已创建。现在复制密钥 — 这是唯一显示完整密钥的地方。</string>
+    <string name="apps_empty_title">暂无应用</string>
+    <string name="apps_empty_subtitle">创建您的第一个应用以获取 API 密钥。</string>
+    <string name="apps_row_created_by">由 %1$s 于 %2$s 创建</string>
+    <string name="apps_row_rotate">轮换密钥</string>
+    <string name="apps_row_rotate_confirm">这将使当前密钥失效。使用它的 SDK 客户端必须更新。是否继续？</string>
+    <string name="apps_row_delete">删除应用</string>
+    <string name="apps_row_delete_confirm">永久删除此应用及其密钥？使用它的 SDK 客户端将停止工作。</string>
+    <string name="apps_error_load">无法加载应用。请重试。</string>
+    <string name="apps_error_create_duplicate">已存在同名应用。</string>
+    <string name="apps_error_create_invalid">名称必须在 3 到 64 个字符之间。</string>
+    <string name="apps_error_generic">出现问题。请重试。</string>
+    <string name="apps_key_copied">已复制</string>
+    <string name="apps_copy">复制</string>
+    <string name="apps_assign">分配用户</string>
+    <string name="apps_assign_dialog_title">分配用户到 %1$s</string>
+    <string name="apps_assign_dialog_submit">保存</string>
+    <string name="apps_assigned_none">未分配用户</string>
+    <string name="apps_assigned_users">已分配给 %1$s</string>
+    <string name="apps_assign_create_label">分配用户（可选）</string>
+
+    <!-- Developer options -->
+    <string name="dev_options">开发者选项</string>
+    <string name="simulation_mode">模拟模式</string>
+    <string name="simulation_mode_hint">使用虚假投票和结果——无需服务器</string>
+
+    <!-- Common actions -->
+    <string name="next">下一步</string>
+    <string name="rotate">轮换</string>
+    <string name="loading">加载中…</string>
+    <string name="show_password">显示密码</string>
+    <string name="hide_password">隐藏密码</string>
+
+    <!-- Date/time picker -->
+    <string name="picker_activation_date">激活日期</string>
+    <string name="picker_activation_date_time">激活日期和时间</string>
+    <string name="picker_month">月</string>
+    <string name="picker_day">日</string>
+    <string name="picker_year">年</string>
+    <string name="picker_hour">时</string>
+    <string name="picker_minute">分</string>
+    <string name="month_1">一月</string>
+    <string name="month_2">二月</string>
+    <string name="month_3">三月</string>
+    <string name="month_4">四月</string>
+    <string name="month_5">五月</string>
+    <string name="month_6">六月</string>
+    <string name="month_7">七月</string>
+    <string name="month_8">八月</string>
+    <string name="month_9">九月</string>
+    <string name="month_10">十月</string>
+    <string name="month_11">十一月</string>
+    <string name="month_12">十二月</string>
+
+    <!-- Language names -->
+    <string name="lang_en">英语</string>
+    <string name="lang_es">西班牙语</string>
+    <string name="lang_fr">法语</string>
+    <string name="lang_de">德语</string>
+    <string name="lang_pt">葡萄牙语</string>
+    <string name="lang_it">意大利语</string>
+    <string name="lang_zh">中文（简体）</string>
+    <string name="lang_ja">日语</string>
+    <string name="lang_ko">韩语</string>
+    <string name="lang_ar">阿拉伯语</string>
+    <string name="lang_hi">印地语</string>
+    <string name="allow_other_label">允许自填答案</string>
+    <string name="allow_other_hint">添加一个"其他"选项，让受访者可以填写自己的答案</string>
+    <string name="results_other">其他（自填）</string>
+    <string name="other">其他</string>
+    <string name="other_field_info_title">自定义选项</string>
+    <string name="other_field_info">这会在投票中额外添加一个选项，选择它的人可以输入自己的答案。你在此处输入的文字将作为该选项显示的名称；如果留空，则默认显示为"其他"。</string>
+    <string name="got_it">知道了</string>
+    <string name="results_write_ins">自填答案</string>
+</resources>
