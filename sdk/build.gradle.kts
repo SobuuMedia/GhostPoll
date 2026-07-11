@@ -1,5 +1,11 @@
+import org.gradle.api.publish.maven.tasks.AbstractPublishToMaven
+import org.gradle.api.tasks.bundling.Jar
+import org.gradle.plugins.signing.Sign
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.net.HttpURLConnection
+import java.net.URI
+import java.util.Base64
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -112,12 +118,108 @@ compose.resources {
 }
 
 // ---------------------------------------------------------------------------
+// Javadoc JAR — Maven Central rejects any publication that lacks a javadoc
+// artifact ("Javadocs must be provided but not found in entries"). KMP has no
+// real Javadoc, so we attach an empty javadoc jar to every publication, which
+// is the accepted convention for Kotlin libraries.
+// ---------------------------------------------------------------------------
+
+val javadocJar by tasks.registering(Jar::class) {
+    archiveClassifier.set("javadoc")
+}
+
+// ---------------------------------------------------------------------------
+// Publish target — a Maven repository named "Sonatype" so that
+//   ./gradlew :ghostpoll-sdk:publishAllPublicationsToSonatypeRepository
+// uploads the SDK straight to Sonatype without going through the root nmcp
+// aggregation. Classic OSSRH is sunset, so this points at the Central Portal's
+// OSSRH Staging API compatibility endpoint. Credentials come from
+// ossrhUsername / ossrhToken in ~/.gradle/gradle.properties (or env vars).
+// ---------------------------------------------------------------------------
+
+publishing {
+    repositories {
+        maven {
+            name = "Sonatype"
+            url = if (version.toString().endsWith("SNAPSHOT")) {
+                uri("https://central.sonatype.com/repository/maven-snapshots/")
+            } else {
+                uri("https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/")
+            }
+            credentials {
+                username =
+                    (findProperty("ossrhUsername") as? String) ?: System.getenv("OSSRH_USERNAME")
+                password = (findProperty("ossrhToken") as? String) ?: System.getenv("OSSRH_TOKEN")
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// One-shot release task:
+//   ./gradlew :ghostpoll-sdk:publishToCentralPortal
+// Runs both release steps — (1) uploads the signed publications to the Sonatype
+// staging area, then (2) triggers the OSSRH Staging API to forward the
+// deployment to the Central Portal, where it shows up under Deployments for
+// review/publish. Replaces the manual `publish… + curl` two-step.
+// ---------------------------------------------------------------------------
+
+// Captured at configuration time so the task stays configuration-cache safe.
+val centralNamespace = group.toString()
+val centralUser = (findProperty("ossrhUsername") as? String) ?: System.getenv("OSSRH_USERNAME")
+val centralPassword = (findProperty("ossrhToken") as? String) ?: System.getenv("OSSRH_PASSWORD")
+?: System.getenv("OSSRH_TOKEN")
+
+tasks.register("publishToCentralPortal") {
+    group = "publishing"
+    description =
+        "Publishes the SDK to Sonatype staging and forwards the deployment to the Central Portal."
+    dependsOn("publishAllPublicationsToSonatypeRepository")
+
+    doLast {
+        require(!centralUser.isNullOrBlank() && !centralPassword.isNullOrBlank()) {
+            "Missing Sonatype credentials. Set ossrhUsername/ossrhToken in " +
+                    "~/.gradle/gradle.properties, or OSSRH_USERNAME/OSSRH_PASSWORD env vars."
+        }
+        val token = Base64.getEncoder()
+            .encodeToString("$centralUser:$centralPassword".toByteArray())
+        val endpoint = URI(
+            "https://ossrh-staging-api.central.sonatype.com" +
+                    "/manual/upload/defaultRepository/$centralNamespace?publishing_type=user_managed"
+        ).toURL()
+
+        logger.lifecycle("→ Forwarding staged deployment for '$centralNamespace' to the Central Portal…")
+        val connection = (endpoint.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            setRequestProperty("Authorization", "Bearer $token")
+            doOutput = true
+            outputStream.close()
+        }
+        val code = connection.responseCode
+        val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        connection.disconnect()
+
+        if (code in 200..299) {
+            logger.lifecycle("✅ Deployment forwarded (HTTP $code). ${body.ifBlank { "" }}")
+        } else {
+            // The OSSRH compat endpoint has been seen to forward the deployment
+            // even on a non-2xx status, so surface the response instead of
+            // failing the build outright.
+            logger.warn("⚠ Trigger returned HTTP $code: ${body.ifBlank { "(no body)" }}")
+        }
+        logger.lifecycle("Review and publish at https://central.sonatype.com → Deployments.")
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Maven publishing — POM metadata applied to all KMP publications
 // ---------------------------------------------------------------------------
 
 afterEvaluate {
     publishing {
         publications.withType<MavenPublication>().configureEach {
+            artifact(javadocJar)
             pom {
                 name.set("GhostPoll SDK")
                 description.set("Multiplatform SDK for embedding GhostPoll surveys into Android, iOS (KMP), JVM, and web apps.")
@@ -158,5 +260,14 @@ afterEvaluate {
             useInMemoryPgpKeys(signingKey, signingPassword)
             sign(publishing.publications)
         }
+    }
+
+    // KMP registers per-target sign/publish tasks whose cross-dependencies
+    // Gradle can't infer, so every publish task must explicitly run after every
+    // signing task. Without this, `publishToMavenLocal` and the Sonatype upload
+    // fail with "uses this output of task ...:sign... without declaring a
+    // dependency".
+    tasks.withType<AbstractPublishToMaven>().configureEach {
+        mustRunAfter(tasks.withType<Sign>())
     }
 }
