@@ -46,7 +46,7 @@ android {
 
 dependencies {
     implementation(projects.sample)
-    implementation(projects.sdk)
+    implementation(projects.ghostpollSdk)
     implementation(libs.androidx.activity.compose)
     debugImplementation(compose.uiTooling)
 }

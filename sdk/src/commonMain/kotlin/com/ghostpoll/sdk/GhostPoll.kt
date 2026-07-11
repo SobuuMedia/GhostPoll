@@ -3,6 +3,7 @@ package com.ghostpoll.sdk
 import com.ghostpoll.sdk.GhostPoll.errorReporter
 import com.ghostpoll.sdk.GhostPoll.init
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
 
 /**
  * Thrown when the server rejects a request with HTTP 401.
@@ -158,4 +159,26 @@ object GhostPoll {
         }
         seenPolls.markAsSeen(pollId)
     }
+}
+
+/**
+ * Generates a random 32-byte hex string as a UUID-like install identifier.
+ * The server treats this as opaque — it's only used for per-install throttling
+ * after salt-hashing, never stored or logged in the clear.
+ */
+internal fun generateInstallId(): String {
+    val bytes = Random.nextBytes(16)
+    // Manual hex encoding — String.format is JVM-only and unavailable on
+    // Kotlin/Native (iOS) and Kotlin/JS-Wasm targets.
+    val digits = "0123456789abcdef"
+    val hex = bytes.joinToString("") { b ->
+        val v = b.toInt() and 0xFF
+        "${digits[v shr 4]}${digits[v and 0x0F]}"
+    }
+    return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${
+        hex.substring(
+            16,
+            20
+        )
+    }-${hex.substring(20)}"
 }

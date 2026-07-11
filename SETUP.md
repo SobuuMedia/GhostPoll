@@ -200,6 +200,54 @@ separate terminals. Press **Ctrl+C** once to stop both processes.
 
 ---
 
+## Security configuration
+
+### API key storage
+
+API keys are stored as SHA-256 hashes — the raw `gp_…` key is never persisted to disk.
+The key is shown once at app creation and again at rotation. The "Reveal" button now
+shows only the last 4 characters.
+
+### Key rotation grace period
+
+Rotating a key places the old key in a 12-hour grace table (`app_api_keys_previous`).
+During the window, the old key is accepted (writes capped). After 12 hours it is
+rejected. This keeps real users working while a new app build ships.
+
+### Rate limit secret
+
+The only place the server touches a client IP is dashboard login throttling. The IP is
+never stored raw — it is salted with `RATE_LIMIT_SECRET` and SHA-256 hashed. Generate:
+
+```bash
+php -r 'echo bin2hex(random_bytes(32));'
+```
+
+Set in `config.php` (PHP) or `RATE_LIMIT_SECRET` env var (Ktor). Never commit.
+
+### Per-app daily quota
+
+Default 10000 responses/day per app. Exceeded responses go to quarantine (the dashboard
+shows a ⚠ badge on affected polls). Admins can release or discard from the quarantine
+screen.
+
+### Per-app origin allowlist
+
+For wasm/JS consumers, set `apps.allowed_origins` (comma-separated). Leave empty/`NULL`
+for mobile-only apps.
+
+### Per-install identity
+
+The SDK generates a random UUID per install, persisted on-device, sent as
+`X-GhostPoll-Install`. Salt-hashed on server (per-app `install_salt`), never stored
+raw. Salt rotates on key rotation.
+
+### Full threat model
+
+[`docs/security/publishable-api-key.md`](docs/security/publishable-api-key.md)
+
+---
+
 ## 6. SDK integration
 
 `PollClient` is the entry point for all SDK operations. It is defined in `composeApp/src/commonMain`
@@ -902,16 +950,18 @@ Both the admin dashboard and the SDK read their server URL from a single constan
 val ACTIVE_BACKEND = ServerBackend.PHP   // or ServerBackend.KTOR
 ```
 
-| Value                | Server URL used                  | When to use                                |
-|----------------------|----------------------------------|--------------------------------------------|
-| `ServerBackend.KTOR` | `http://localhost:8081`          | Local development, Docker, self-hosted JVM |
-| `ServerBackend.PHP`  | `https://ghostpoll.getsobuu.com` | PHP shared hosting                         |
+| Value                | Server URL used                       | When to use                             |
+|----------------------|---------------------------------------|-----------------------------------------|
+| `ServerBackend.KTOR` | `/api` (same-origin nginx proxy)      | Docker stack (default), self-hosted JVM |
+| `ServerBackend.PHP`  | `https://your-ghostpoll-host.example` | PHP shared hosting                      |
 
-To point either backend at a custom URL, edit the corresponding constant directly:
+`ServerBackend.KTOR` is the default. In the Docker stack the dashboard and API share an origin, so
+`/api` is proxied by nginx to the Ktor server. To point either backend at a custom URL, edit the
+corresponding constant directly:
 
 ```kotlin
-private const val KTOR_BASE_URL = "http://localhost:8081"       // ← change for your Ktor host
-private const val PHP_BASE_URL = "https://ghostpoll.getsobuu.com"  // ← change for your PHP host
+private const val KTOR_BASE_URL = "/api"                            // ← or "http://localhost:8081" for local dev
+private const val PHP_BASE_URL = "https://your-ghostpoll-host.example"  // ← change for your PHP host
 ```
 
 After changing `ACTIVE_BACKEND` or a URL constant, rebuild the dashboard and any SDK targets that

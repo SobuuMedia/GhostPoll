@@ -8,6 +8,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sobuu.ghostpoll.ApiException
+import com.sobuu.ghostpoll.AppWithMaskedKey
 import com.sobuu.ghostpoll.ArchiveStore
 import com.sobuu.ghostpoll.FakeData
 import com.sobuu.ghostpoll.Poll
@@ -31,18 +32,40 @@ sealed class TimeLabel {
 class HomeViewModel(
     private val fetchPolls: suspend () -> List<Poll> = { PollClient.fetchAdminPolls() },
     private val tokenStorage: TokenStorage = TokenStorageGateway,
+    private val listApps: suspend () -> List<AppWithMaskedKey> = { PollClient.listApps() },
 ) : ViewModel() {
 
     var polls by mutableStateOf<List<Poll>>(emptyList())
     var isLoading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
 
+    /** Apps available to filter by; loaded from the backend on init. */
+    var apps by mutableStateOf<List<AppWithMaskedKey>>(emptyList())
+        private set
+
+    /** Currently selected app filter; null means "All apps" (show every poll). */
+    var selectedAppId by mutableStateOf<String?>(null)
+        private set
+
     // pollId → full PollResults (includes byLanguage and resultsByLanguage breakdowns)
     val results = mutableStateMapOf<String, PollResults>()
 
-    val scheduledPolls get() = polls.filter { it.status == "scheduled" }
-    val activePolls get() = polls.filter { it.status == "active" }
-    val finishedPolls get() = polls.filter { it.status == "finished" && !ArchiveStore.isArchived(it.id) }
+    /** Polls matching the active app filter; "All apps" (null) keeps legacy unassigned polls. */
+    private val visiblePolls get() = polls.filter { selectedAppId == null || it.appId == selectedAppId }
+
+    val scheduledPolls get() = visiblePolls.filter { it.status == "scheduled" }
+    val activePolls get() = visiblePolls.filter { it.status == "active" }
+    val finishedPolls
+        get() = visiblePolls.filter {
+            it.status == "finished" && !ArchiveStore.isArchived(
+                it.id
+            )
+        }
+
+    /** Sets the app filter; null selects "All apps". */
+    fun onAppFilterChanged(appId: String?) {
+        selectedAppId = appId
+    }
 
     fun archivePoll(poll: Poll) {
         viewModelScope.launch {
@@ -57,11 +80,23 @@ class HomeViewModel(
 
     init {
         loadPolls()
+        loadApps()
         // Re-load whenever simulation mode is toggled while this VM is alive.
         viewModelScope.launch {
             snapshotFlow { SimulationConfig.isEnabled }
                 .drop(1) // skip the initial emission — loadPolls() already ran above
                 .collect { loadPolls() }
+        }
+    }
+
+    /** Loads the apps available for filtering. Failures leave the list empty. */
+    private fun loadApps() {
+        viewModelScope.launch {
+            try {
+                apps = listApps()
+            } catch (_: Exception) {
+                // Leave apps empty; the filter simply shows "All apps".
+            }
         }
     }
 

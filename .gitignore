@@ -28,3 +28,12 @@ php-hosting/config.php
 
 # Environment files with secrets
 .env
+
+# SQLite databases — never commit data (may contain admin password hashes)
+*.db
+
+# Local AI tooling / personal notes (reveal local paths; not for the public repo)
+.opencode/
+.agents/
+.claude/
+FOUND_ISSUES.md

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sobuu.ghostpoll.AppWithMaskedKey
 import com.sobuu.ghostpoll.CreatePollRequest
 import com.sobuu.ghostpoll.PollClient
 import com.sobuu.ghostpoll.PollTranslation
@@ -12,7 +13,10 @@ import com.sobuu.ghostpoll.loadStringPreference
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
-class CreatePollViewModel : ViewModel() {
+class CreatePollViewModel(
+    private val createPoll: suspend (CreatePollRequest) -> Unit = { PollClient.createPoll(it) },
+    private val listApps: suspend () -> List<AppWithMaskedKey> = { PollClient.listApps() },
+) : ViewModel() {
 
     var state by mutableStateOf(
         CreatePollState(
@@ -20,6 +24,34 @@ class CreatePollViewModel : ViewModel() {
             pollType = loadStringPreference("default_poll_type", "multiple")
         )
     )
+
+    init {
+        loadApps()
+    }
+
+    /**
+     * Loads the apps this poll can target. When exactly one app exists it is
+     * auto-selected, so the common single-app case needs no manual choice.
+     * Failures are swallowed — the picker simply shows no apps.
+     */
+    private fun loadApps() {
+        viewModelScope.launch {
+            try {
+                val apps = listApps().map { AppOption(it.id, it.name) }
+                state = state.copy(
+                    apps = apps,
+                    appId = state.appId ?: apps.singleOrNull()?.id
+                )
+            } catch (_: Exception) {
+                // Leave apps empty; publish() will surface NoAppsAvailable.
+            }
+        }
+    }
+
+    /** Selects the target app for the poll. */
+    fun onAppChanged(appId: String) {
+        state = state.copy(appId = appId, error = null)
+    }
 
     val supportedLanguages =
         listOf("en", "es", "fr", "de", "pt", "it", "zh", "ja", "ko", "ar", "hi")
@@ -126,16 +158,26 @@ class CreatePollViewModel : ViewModel() {
             return
         }
 
+        val appId = state.appId
+        if (appId == null) {
+            state = state.copy(
+                error = if (state.apps.isEmpty()) CreatePollError.NoAppsAvailable
+                else CreatePollError.SelectApp
+            )
+            return
+        }
+
         viewModelScope.launch {
             state = state.copy(isLoading = true, error = null)
             try {
-                PollClient.createPoll(
+                createPoll(
                     CreatePollRequest(
                         translations = translations,
                         duration = state.duration,
                         scheduledAt = scheduledAt,
                         multipleChoice = state.pollType == "multiple",
-                        allowOther = state.allowOther
+                        allowOther = state.allowOther,
+                        appId = appId
                     )
                 )
                 state = state.copy(isLoading = false, success = true)

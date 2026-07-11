@@ -60,7 +60,7 @@ GhostPoll root and substituting the published coordinates with the local `:sdk` 
 ```kotlin
 includeBuild("/absolute/path/to/GhostPoll") {
   dependencySubstitution {
-    substitute(module("com.ghostpoll:sdk")).using(project(":sdk"))
+    substitute(module("io.github.sobuumedia:ghostpoll-sdk")).using(project(":ghostpoll-sdk"))
   }
 }
 ```
@@ -73,7 +73,7 @@ If a composite build is not practical, publish a snapshot to your local Maven re
 
 ```bash
 # In the GhostPoll root
-./gradlew :sdk:publishToMavenLocal
+./gradlew :ghostpoll-sdk:publishToMavenLocal
 ```
 
 Then in the consuming project, add `mavenLocal()` as the first repository:
@@ -88,7 +88,7 @@ dependencyResolutionManagement {
 }
 // module build.gradle.kts
 dependencies {
-  implementation("com.ghostpoll:sdk:0.1.0-SNAPSHOT")
+  implementation("io.github.sobuumedia:ghostpoll-sdk:0.2.6-SNAPSHOT")
 }
 ```
 
@@ -117,7 +117,7 @@ In Xcode you can also use **File → Add Package Dependencies… → Add Local�
 
 ```bash
 # Build the JS bundle
-./gradlew :sdk:jsBrowserProductionLibraryDistribution
+./gradlew :ghostpoll-sdk:jsBrowserProductionLibraryDistribution
 
 # Register a global symlink
 cd sdk/build/dist/js/productionLibrary
@@ -138,7 +138,7 @@ The library is published to Maven Central. Add the dependency to your module's `
 
 ```kotlin
 dependencies {
-    implementation("com.ghostpoll:sdk:0.1.0")
+    implementation("io.github.sobuumedia:ghostpoll-sdk:0.2.5")
 }
 ```
 
@@ -148,7 +148,7 @@ For Kotlin Multiplatform projects, declare it in `commonMain`:
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("com.ghostpoll:sdk:0.1.0")
+            implementation("io.github.sobuumedia:ghostpoll-sdk:0.2.5")
         }
     }
 }
@@ -169,7 +169,7 @@ In the **shared library module**, use `api(...)` instead of `implementation(...)
 kotlin {
   sourceSets {
     commonMain.dependencies {
-      api("com.ghostpoll:sdk:0.1.0")   // ← api, not implementation
+      api("io.github.sobuumedia:ghostpoll-sdk:0.2.5")   // ← api, not implementation
     }
   }
 }

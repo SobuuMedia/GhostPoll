@@ -91,9 +91,10 @@ function get_db(): PDO {
         );
         $pdo->exec(
             'CREATE TABLE IF NOT EXISTS app_api_keys (
-                key_value   VARCHAR(67)  NOT NULL PRIMARY KEY,
-                app_id      VARCHAR(36)  NOT NULL,
-                created_at  BIGINT       NOT NULL,
+                key_sha256  CHAR(64)    NOT NULL PRIMARY KEY,
+                app_id      VARCHAR(36) NOT NULL,
+                key_last4   CHAR(4)     NOT NULL,
+                created_at  BIGINT      NOT NULL,
                 UNIQUE KEY uniq_app_id (app_id),
                 CONSTRAINT fk_aak_app FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
@@ -117,15 +118,85 @@ function get_db(): PDO {
         );
         $pdo->exec(
             'CREATE TABLE IF NOT EXISTS rate_limits (
-                ip          VARCHAR(45)  NOT NULL,
-                action      VARCHAR(32)  NOT NULL,
-                attempted_at BIGINT      NOT NULL,
-                INDEX idx_ip_action_time (ip, action, attempted_at)
+                ip_hash      CHAR(64)      NOT NULL,
+                action       VARCHAR(32)   NOT NULL,
+                bucket_key   VARCHAR(128)  NULL,
+                attempted_at BIGINT        NOT NULL,
+                INDEX idx_ip_action_time (ip_hash, action, attempted_at)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
         );
 
         // Verify required tables exist — fail fast if schema is missing.
-        $requiredTables = ['polls', 'poll_translations', 'responses', 'sessions', 'apps', 'app_api_keys', 'app_assignments', 'users', 'rate_limits'];
+        // Add hardening migration columns for existing DBs.
+        try {
+            $pdo->exec('ALTER TABLE apps ADD COLUMN IF NOT EXISTS install_salt CHAR(64) NOT NULL DEFAULT ""');
+            $pdo->exec('ALTER TABLE apps ADD COLUMN IF NOT EXISTS daily_quota INT NOT NULL DEFAULT 10000');
+            $pdo->exec('ALTER TABLE apps ADD COLUMN IF NOT EXISTS allowed_origins TEXT NULL');
+            $pdo->exec('ALTER TABLE polls ADD COLUMN IF NOT EXISTS max_responses INT NULL');
+            $pdo->exec('ALTER TABLE polls ADD COLUMN IF NOT EXISTS app_id VARCHAR(36) NULL');
+            $pdo->exec('CREATE INDEX IF NOT EXISTS idx_polls_app ON polls (app_id)');
+            $pdo->exec('ALTER TABLE responses ADD COLUMN IF NOT EXISTS occurrence_count INT NOT NULL DEFAULT 1');
+            $pdo->exec('ALTER TABLE responses ADD COLUMN IF NOT EXISTS install_hash CHAR(64) NULL');
+            $pdo->exec('ALTER TABLE responses ADD COLUMN IF NOT EXISTS first_seen_at BIGINT NOT NULL DEFAULT 0');
+            $pdo->exec('UPDATE responses SET first_seen_at = timestamp WHERE first_seen_at = 0');
+        } catch (\PDOException $e) {
+            // IF NOT EXISTS not available — ignore.
+        }
+
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS app_api_keys_previous (
+                key_sha256  CHAR(64)    NOT NULL PRIMARY KEY,
+                app_id      VARCHAR(36) NOT NULL,
+                key_last4   CHAR(4)     NOT NULL,
+                created_at  BIGINT      NOT NULL,
+                revokes_at  BIGINT      NOT NULL,
+                INDEX idx_prev_revokes (revokes_at),
+                CONSTRAINT fk_prev_app FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS install_meta (
+                app_id              VARCHAR(36) NOT NULL,
+                anonymous_id_hash   CHAR(64)    NOT NULL,
+                first_seen_at       BIGINT      NOT NULL,
+                last_seen_at        BIGINT      NOT NULL,
+                event_count         INT         NOT NULL DEFAULT 0,
+                revoked             TINYINT(1)  NOT NULL DEFAULT 0,
+                PRIMARY KEY (app_id, anonymous_id_hash),
+                CONSTRAINT fk_im_app FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS responses_quarantine (
+                id               INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                poll_id          VARCHAR(36)  NOT NULL,
+                answer           VARCHAR(200) NOT NULL,
+                is_free_text     TINYINT(1)   NOT NULL DEFAULT 0,
+                language         VARCHAR(10)  NOT NULL DEFAULT "en",
+                timestamp        BIGINT       NOT NULL,
+                occurrence_count INT          NOT NULL DEFAULT 1,
+                install_hash     CHAR(64)     NULL,
+                first_seen_at    BIGINT       NOT NULL,
+                reason           VARCHAR(32)  NOT NULL,
+                quarantined_at   BIGINT       NOT NULL,
+                INDEX idx_quar_poll (poll_id),
+                INDEX idx_quar_reason (reason)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS audit_log (
+                id                 BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                app_id             VARCHAR(36)  NOT NULL,
+                key_last4          CHAR(4)      NOT NULL,
+                anonymous_id_hash  CHAR(64)     NULL,
+                action             VARCHAR(32)  NOT NULL,
+                disposition        VARCHAR(32)  NOT NULL,
+                ts                 BIGINT       NOT NULL,
+                INDEX idx_audit_app_ts (app_id, ts)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+
+        $requiredTables = ['polls', 'poll_translations', 'responses', 'sessions', 'apps', 'app_api_keys', 'app_assignments', 'users', 'rate_limits', 'app_api_keys_previous', 'install_meta', 'responses_quarantine', 'audit_log'];
         $existing = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
         $missing = array_diff($requiredTables, $existing);
         if (!empty($missing)) {

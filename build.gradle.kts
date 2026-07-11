@@ -9,6 +9,26 @@ plugins {
     alias(libs.plugins.composeCompiler) apply false
     alias(libs.plugins.kotlinJvm) apply false
     alias(libs.plugins.kotlinMultiplatform) apply false
+    // Aggregates the SDK's signed publications and uploads them to the
+    // Sonatype Central Portal (the OSSRH replacement) via `nmcp`.
+    alias(libs.plugins.nmcpAggregation)
+    // Registers the per-module nmcp plugin version on the classpath so the
+    // `:ghostpoll-sdk` module can apply it without restating the version.
+    alias(libs.plugins.nmcp) apply false
+}
+
+// Publish the SDK to Maven Central through the Central Portal:
+//   ./gradlew publishAggregationToCentralPortal
+// Credentials come from a Central Portal user token.
+nmcpAggregation {
+    centralPortal {
+        username = System.getenv("CENTRAL_USERNAME") ?: findProperty("centralUsername") as? String
+        password = System.getenv("CENTRAL_PASSWORD") ?: findProperty("centralPassword") as? String
+    }
+}
+
+dependencies {
+    nmcpAggregation(project(":ghostpoll-sdk"))
 }
 
 fun waitForPort(port: Int, timeoutMs: Long = 120000) {

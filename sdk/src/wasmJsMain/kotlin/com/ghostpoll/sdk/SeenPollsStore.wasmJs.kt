@@ -8,6 +8,14 @@ internal actual class SeenPollsStore actual constructor() : SeenPollsStoreContra
     actual override fun markAsSeen(pollId: String) {
         setLocalStorageItem("ghostpoll_seen_$pollId", "1")
     }
+
+    actual override fun installId(): String {
+        val existing = getLocalStorageItem("gp_install_id")
+        if (existing != null) return existing
+        val newId = generateInstallId()
+        setLocalStorageItem("gp_install_id", newId)
+        return newId
+    }
 }
 
 @JsFun("(key) => localStorage.getItem(key)")

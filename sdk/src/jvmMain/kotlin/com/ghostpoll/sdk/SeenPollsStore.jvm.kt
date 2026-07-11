@@ -11,4 +11,13 @@ internal actual class SeenPollsStore actual constructor() : SeenPollsStoreContra
         prefs.putBoolean(pollId, true)
         prefs.flush()
     }
+
+    actual override fun installId(): String {
+        val existing = prefs.get("gp_install_id", null)
+        if (existing != null) return existing
+        val newId = generateInstallId()
+        prefs.put("gp_install_id", newId)
+        prefs.flush()
+        return newId
+    }
 }

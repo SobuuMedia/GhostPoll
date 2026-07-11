@@ -83,6 +83,12 @@
     <string name="duration_1w">1 week</string>
     <string name="error_fill_translation">Fill in at least one language version with a question and 2 options.</string>
     <string name="error_failed_create">Failed to create poll</string>
+    <string name="all_apps">All apps</string>
+    <string name="target_app">App</string>
+    <string name="target_app_hint">Only this app will receive the poll</string>
+    <string name="select_app_placeholder">Select an app</string>
+    <string name="error_select_app">Choose which app this poll is for.</string>
+    <string name="error_no_apps_available">Create an app first, then you can target polls to it.</string>
     <string name="error_failed_load">Failed to load polls</string>
     <string name="error_failed_load_results">Failed to load results</string>
 

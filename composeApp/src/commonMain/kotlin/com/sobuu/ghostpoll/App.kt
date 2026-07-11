@@ -21,6 +21,8 @@ import com.sobuu.ghostpoll.features.home.HomeScreen
 import com.sobuu.ghostpoll.features.home.HomeViewModel
 import com.sobuu.ghostpoll.features.login.LoginScreen
 import com.sobuu.ghostpoll.features.login.LoginViewModel
+import com.sobuu.ghostpoll.features.quarantine.QuarantineScreen
+import com.sobuu.ghostpoll.features.quarantine.QuarantineViewModel
 import com.sobuu.ghostpoll.features.settings.SettingsScreen
 import com.sobuu.ghostpoll.features.settings.SettingsViewModel
 import com.sobuu.ghostpoll.features.users.UsersScreen
@@ -37,6 +39,7 @@ fun App(
     GhostPollTheme(locale = settingsViewModel.locale) {
         val navController = rememberNavController()
         val loginViewModel = remember { LoginViewModel() }
+        val quarantineViewModel = remember { QuarantineViewModel() }
 
         LaunchedEffect(Unit) {
             onNavHostReady(navController)
@@ -79,7 +82,22 @@ fun App(
                         viewModel = homeViewModel,
                         isWide = isWide,
                         onMenuClick = onMenuClick,
-                        onCreatePoll = { navController.navigate(Screen.CreatePoll.route) }
+                        onCreatePoll = { navController.navigate(Screen.CreatePoll.route) },
+                        onOpenQuarantine = { pollId ->
+                            quarantineViewModel.loadForPoll(pollId)
+                            navController.navigate(Screen.Quarantine.route)
+                        }
+                    )
+                }
+            }
+            composable(Screen.Quarantine.route) {
+                val quarantineViewModel = remember { QuarantineViewModel() }
+                // Poll id is passed via the view model's load() call instead.
+                AuthScreen(navController, loginViewModel) { isWide, onMenuClick ->
+                    QuarantineScreen(
+                        pollTitle = "",
+                        onBack = { navController.popBackStack() },
+                        viewModel = quarantineViewModel
                     )
                 }
             }

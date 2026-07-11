@@ -7,12 +7,20 @@ package com.ghostpoll.sdk
  */
 internal class FakeSeenPollsStore : SeenPollsStoreContract {
     private val seen = mutableSetOf<String>()
+    private var _installId: String? = null
 
     override fun hasSeenPoll(pollId: String): Boolean = pollId in seen
     override fun markAsSeen(pollId: String) {
         seen.add(pollId)
     }
+    override fun installId(): String {
+        if (_installId == null) _installId = generateInstallId()
+        return _installId!!
+    }
 
-    fun reset() = seen.clear()
+    fun reset() {
+        seen.clear()
+        _installId = null
+    }
     fun seenIds(): Set<String> = seen.toSet()
 }

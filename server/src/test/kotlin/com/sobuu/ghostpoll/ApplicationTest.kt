@@ -43,6 +43,9 @@ class ApplicationTest {
     /** A valid API key seeded into every test DB, for the public (SDK) endpoints. */
     private val testApiKey = "gp_" + "a".repeat(64)
 
+    /** The app that [testApiKey] belongs to; polls are created against this app. */
+    private val testAppId = "11111111-1111-1111-1111-111111111111"
+
     /**
      * Runs [block] inside a [testApplication] with an in-memory SQLite
      * database and the full server configuration installed.
@@ -64,15 +67,16 @@ class ApplicationTest {
                     it[createdAt] = System.currentTimeMillis()
                 }
                 // Seed an app + API key so the public (SDK) endpoints accept requests.
-                val newAppId = java.util.UUID.randomUUID().toString()
                 Apps.insert {
-                    it[Apps.id] = newAppId
+                    it[Apps.id] = testAppId
                     it[Apps.name] = "test-app"
                     it[Apps.createdAt] = System.currentTimeMillis()
+                    it[Apps.installSalt] = "00".repeat(32)
                 }
                 AppApiKeys.insert {
-                    it[AppApiKeys.keyValue] = testApiKey
-                    it[AppApiKeys.appId] = newAppId
+                    it[AppApiKeys.keySha256] = DatabaseFactory.keySha256(testApiKey)
+                    it[AppApiKeys.keyLast4] = DatabaseFactory.keyLast4(testApiKey)
+                    it[AppApiKeys.appId] = testAppId
                     it[AppApiKeys.createdAt] = System.currentTimeMillis()
                 }
             }
@@ -118,7 +122,8 @@ class ApplicationTest {
                         )
                     ),
                     duration = 24,
-                    scheduledAt = System.currentTimeMillis()
+                    scheduledAt = System.currentTimeMillis(),
+                    appId = testAppId
                 )
             )
         }
@@ -325,7 +330,8 @@ class ApplicationTest {
                         )
                     ),
                     duration = 48,
-                    scheduledAt = System.currentTimeMillis()
+                    scheduledAt = System.currentTimeMillis(),
+                    appId = testAppId
                 )
             )
         }
@@ -334,6 +340,78 @@ class ApplicationTest {
         assertEquals("Best language?", poll.translations.first().question)
         assertEquals(3, poll.translations.first().options.size)
         assertEquals(48, poll.duration)
+        assertEquals(testAppId, poll.appId)
+    }
+
+    @Test
+    fun `POST admin polls with unknown appId returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    translations = listOf(PollTranslation("en", "Test?", listOf("A", "B"))),
+                    duration = 24,
+                    scheduledAt = System.currentTimeMillis(),
+                    appId = "no-such-app"
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST admin polls with blank appId returns 400`() = withTestApp {
+        val token = loginAsAdmin()
+        val resp = jsonClient().post("/admin/polls") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, "Bearer $token")
+            setBody(
+                CreatePollRequest(
+                    translations = listOf(PollTranslation("en", "Test?", listOf("A", "B"))),
+                    duration = 24,
+                    scheduledAt = System.currentTimeMillis(),
+                    appId = ""
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `GET polls only returns the calling app's polls`() = withTestApp {
+        val token = loginAsAdmin()
+        // A poll created against the seeded test app...
+        createTestPoll(token)
+
+        // ...is visible to that app's key.
+        val ownResp = jsonClient().get("/polls")
+        assertEquals(HttpStatusCode.OK, ownResp.status)
+        assertTrue(Json.decodeFromString<List<Poll>>(ownResp.bodyAsText()).isNotEmpty())
+
+        // A second app with its own key sees none of the first app's polls.
+        val otherKey = "gp_" + "b".repeat(64)
+        val otherAppId = "22222222-2222-2222-2222-222222222222"
+        transaction {
+            Apps.insert {
+                it[Apps.id] = otherAppId
+                it[Apps.name] = "other-app"
+                it[Apps.createdAt] = System.currentTimeMillis()
+                it[Apps.installSalt] = "11".repeat(32)
+            }
+            AppApiKeys.insert {
+                it[AppApiKeys.keySha256] = DatabaseFactory.keySha256(otherKey)
+                it[AppApiKeys.keyLast4] = DatabaseFactory.keyLast4(otherKey)
+                it[AppApiKeys.appId] = otherAppId
+                it[AppApiKeys.createdAt] = System.currentTimeMillis()
+            }
+        }
+        val otherResp = createClient {
+            install(ContentNegotiation) { json() }
+        }.get("/polls") { header("X-GhostPoll-Key", otherKey) }
+        assertEquals(HttpStatusCode.OK, otherResp.status)
+        assertTrue(Json.decodeFromString<List<Poll>>(otherResp.bodyAsText()).isEmpty())
     }
 
     @Test
@@ -558,7 +636,8 @@ class ApplicationTest {
                     ),
                     duration = 24,
                     scheduledAt = System.currentTimeMillis(),
-                    allowOther = true
+                    allowOther = true,
+                    appId = testAppId
                 )
             )
         }
@@ -601,7 +680,8 @@ class ApplicationTest {
                     ),
                     duration = 24,
                     scheduledAt = System.currentTimeMillis(),
-                    allowOther = true
+                    allowOther = true,
+                    appId = testAppId
                 )
             )
         }
@@ -685,7 +765,8 @@ class ApplicationTest {
         val req = CreatePollRequest(
             listOf(PollTranslation("en", "Valid question?", listOf("A", "B"))),
             duration = 24,
-            scheduledAt = System.currentTimeMillis()
+            scheduledAt = System.currentTimeMillis(),
+            appId = testAppId
         )
         assertNull(validateCreatePollRequest(req))
     }
@@ -721,7 +802,12 @@ class ApplicationTest {
     fun `validateCreatePollRequest accepts boundary duration of 1`() {
         assertNull(
             validateCreatePollRequest(
-                CreatePollRequest(listOf(PollTranslation("en", "Q?", listOf("A", "B"))), 1, 0L)
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "Q?", listOf("A", "B"))),
+                    1,
+                    0L,
+                    appId = testAppId
+                )
             )
         )
     }
@@ -730,7 +816,12 @@ class ApplicationTest {
     fun `validateCreatePollRequest accepts boundary duration of 168`() {
         assertNull(
             validateCreatePollRequest(
-                CreatePollRequest(listOf(PollTranslation("en", "Q?", listOf("A", "B"))), 168, 0L)
+                CreatePollRequest(
+                    listOf(PollTranslation("en", "Q?", listOf("A", "B"))),
+                    168,
+                    0L,
+                    appId = testAppId
+                )
             )
         )
     }
@@ -863,10 +954,13 @@ class ApplicationTest {
     }
 
     @Test
-    fun `maskApiKey returns key as-is when 4 chars or shorter`() {
-        assertEquals("abcd", maskApiKey("abcd"))
-        assertEquals("ab", maskApiKey("ab"))
-        assertEquals("", maskApiKey(""))
+    fun `maskApiKey shows bullets plus last4 for short input`() {
+        // With only the last 4 chars available, the mask prepends bullets.
+        val masked4 = maskApiKey("abcd")
+        assertTrue(masked4.endsWith("abcd"))
+        assertTrue(masked4.length > 4)
+        val masked2 = maskApiKey("ab")
+        assertTrue(masked2.endsWith("ab"))
     }
 
     @Test

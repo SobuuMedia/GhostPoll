@@ -78,6 +78,7 @@ internal object GhostPollSdkClient {
     ): List<ActivePoll> {
         val response = client.get("$serverUrl/polls?lang=$language") {
             apiKey?.let { header("X-GhostPoll-Key", it) }
+            header("X-GhostPoll-Install", GhostPoll.seenPolls.installId())
         }
         if (response.status == HttpStatusCode.Unauthorized) {
             throw GhostPollUnauthorizedException(
@@ -120,6 +121,7 @@ internal object GhostPollSdkClient {
         val response = client.post("$serverUrl/polls/$pollId/responses") {
             contentType(ContentType.Application.Json)
             apiKey?.let { header("X-GhostPoll-Key", it) }
+            header("X-GhostPoll-Install", GhostPoll.seenPolls.installId())
             setBody(SubmitRequest(pollId, answer, language, isFreeText))
         }
         if (response.status == HttpStatusCode.Unauthorized) {

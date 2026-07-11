@@ -9,13 +9,15 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     `maven-publish`
     signing
+    // Version registered on the classpath by the root build (nmcp aggregation).
+    id("com.gradleup.nmcp")
 }
 
 // ---------------------------------------------------------------------------
 // Coordinates — bump version here before each release
 // ---------------------------------------------------------------------------
 
-group = "com.ghostpoll"
+group = "io.github.sobuumedia"
 version = "0.2.5"
 
 // ---------------------------------------------------------------------------
@@ -141,36 +143,9 @@ afterEvaluate {
             }
         }
 
-        repositories {
-            // Maven Central via Sonatype Central Portal
-            maven {
-                name = "sonatype"
-                val isSnapshot = version.toString().endsWith("SNAPSHOT")
-                url = uri(
-                    if (isSnapshot)
-                        "https://s01.oss.sonatype.org/content/repositories/snapshots/"
-                    else
-                        "https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/"
-                )
-                credentials {
-                    username =
-                        System.getenv("OSSRH_USERNAME") ?: findProperty("ossrhUsername") as? String
-                    password = System.getenv("OSSRH_TOKEN") ?: findProperty("ossrhToken") as? String
-                }
-            }
-
-            // GitHub Packages — useful during development / CI checks
-            maven {
-                name = "githubPackages"
-                url = uri("https://maven.pkg.github.com/sobuu/ghostpoll")
-                credentials {
-                    username =
-                        System.getenv("GITHUB_ACTOR") ?: findProperty("githubActor") as? String
-                    password =
-                        System.getenv("GITHUB_TOKEN") ?: findProperty("githubToken") as? String
-                }
-            }
-        }
+        // Upload to Maven Central goes through the Central Portal, wired via the
+        // `nmcp` aggregation plugin in the root build. No staging repository is
+        // declared here; `publishToMavenLocal` still works for local checks.
     }
 
     // Sign every publication. Keys are injected via env vars in CI; locally

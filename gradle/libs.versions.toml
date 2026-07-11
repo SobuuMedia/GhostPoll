@@ -19,6 +19,7 @@ kotlinx-coroutines = "1.10.2"
 kotlinx-datetime = "0.7.1"
 ktor = "3.4.2"
 logback = "1.5.32"
+nmcp = "1.6.1"
 postgresql = "42.7.10"
 sqliteJdbc = "3.53.0.0"
 
@@ -76,3 +77,5 @@ kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+nmcp = { id = "com.gradleup.nmcp", version.ref = "nmcp" }
+nmcpAggregation = { id = "com.gradleup.nmcp.aggregation", version.ref = "nmcp" }

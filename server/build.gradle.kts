@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.ktor)
@@ -7,6 +9,18 @@ plugins {
 
 group = "com.sobuu.ghostpoll"
 version = "1.0.0"
+
+// Emit Java 17 bytecode (matching the rest of the project) regardless of the
+// JDK running the build, so the fat jar runs on a JRE 17 runtime image.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
 application {
     mainClass.set("com.sobuu.ghostpoll.ApplicationKt")
 

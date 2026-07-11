@@ -43,7 +43,7 @@ kotlin {
             implementation(compose.components.resources)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.navigation)
-            implementation(projects.sdk)
+            implementation(projects.ghostpollSdk)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

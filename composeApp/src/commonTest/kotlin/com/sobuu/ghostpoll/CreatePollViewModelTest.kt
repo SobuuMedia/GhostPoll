@@ -1,5 +1,6 @@
 package com.sobuu.ghostpoll
 
+import com.sobuu.ghostpoll.features.createpoll.CreatePollError
 import com.sobuu.ghostpoll.features.createpoll.CreatePollViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -287,5 +288,76 @@ class CreatePollViewModelTest {
         // question is blank
         vm.release()
         assertNotNull(vm.state.error)
+    }
+
+    // -----------------------------------------------------------------------
+    // App targeting
+    // -----------------------------------------------------------------------
+
+    private fun app(id: String, name: String) =
+        AppWithMaskedKey(id = id, name = name, createdAt = 0, maskedKey = "•••")
+
+    /** A VM whose form is valid and whose [listApps] returns [apps]; captures created requests. */
+    private fun vmWith(
+        vararg apps: AppWithMaskedKey,
+        captured: MutableList<CreatePollRequest>,
+    ): CreatePollViewModel {
+        val vm = CreatePollViewModel(
+            createPoll = { captured.add(it) },
+            listApps = { apps.toList() },
+        )
+        vm.onQuestionChanged(0, "Favourite colour?")
+        vm.onOptionChanged(0, 0, "Red")
+        vm.onOptionChanged(0, 1, "Blue")
+        return vm
+    }
+
+    @Test
+    fun `apps load into state on init`() {
+        val vm = CreatePollViewModel(
+            createPoll = { },
+            listApps = { listOf(app("a", "App A"), app("b", "App B")) },
+        )
+        assertEquals(listOf("a", "b"), vm.state.apps.map { it.id })
+    }
+
+    @Test
+    fun `a single available app is auto-selected`() {
+        val captured = mutableListOf<CreatePollRequest>()
+        val vm = vmWith(app("only", "Only App"), captured = captured)
+        assertEquals("only", vm.state.appId)
+        vm.release()
+        assertEquals("only", captured.single().appId)
+    }
+
+    @Test
+    fun `release sends the selected appId`() {
+        val captured = mutableListOf<CreatePollRequest>()
+        val vm = vmWith(app("a", "App A"), app("b", "App B"), captured = captured)
+        vm.onAppChanged("b")
+        vm.release()
+        assertEquals(1, captured.size)
+        assertEquals("b", captured.first().appId)
+        assertTrue(vm.state.success)
+    }
+
+    @Test
+    fun `release without a selected app is blocked with SelectApp`() {
+        val captured = mutableListOf<CreatePollRequest>()
+        val vm = vmWith(app("a", "App A"), app("b", "App B"), captured = captured)
+        // Two apps available, none chosen → nothing auto-selected.
+        assertNull(vm.state.appId)
+        vm.release()
+        assertTrue(captured.isEmpty())
+        assertEquals(CreatePollError.SelectApp, vm.state.error)
+    }
+
+    @Test
+    fun `release with no apps available surfaces NoAppsAvailable`() {
+        val captured = mutableListOf<CreatePollRequest>()
+        val vm = vmWith(captured = captured)
+        vm.release()
+        assertTrue(captured.isEmpty())
+        assertEquals(CreatePollError.NoAppsAvailable, vm.state.error)
     }
 }

@@ -73,6 +73,8 @@ import ghostpoll.composeapp.generated.resources.duration_3d
 import ghostpoll.composeapp.generated.resources.duration_6h
 import ghostpoll.composeapp.generated.resources.error_failed_create
 import ghostpoll.composeapp.generated.resources.error_fill_translation
+import ghostpoll.composeapp.generated.resources.error_no_apps_available
+import ghostpoll.composeapp.generated.resources.error_select_app
 import ghostpoll.composeapp.generated.resources.flag_ar
 import ghostpoll.composeapp.generated.resources.flag_de
 import ghostpoll.composeapp.generated.resources.flag_en
@@ -115,8 +117,11 @@ import ghostpoll.composeapp.generated.resources.publish_now
 import ghostpoll.composeapp.generated.resources.publish_section
 import ghostpoll.composeapp.generated.resources.question_label
 import ghostpoll.composeapp.generated.resources.schedule
+import ghostpoll.composeapp.generated.resources.select_app_placeholder
 import ghostpoll.composeapp.generated.resources.single_choice
 import ghostpoll.composeapp.generated.resources.single_choice_hint
+import ghostpoll.composeapp.generated.resources.target_app
+import ghostpoll.composeapp.generated.resources.target_app_hint
 import ghostpoll.composeapp.generated.resources.title_placeholder
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -195,6 +200,8 @@ fun CreatePollScreen(
 
     val errorText = when (val err = viewModel.state.error) {
         is CreatePollError.FillTranslation -> stringResource(Res.string.error_fill_translation)
+        is CreatePollError.SelectApp -> stringResource(Res.string.error_select_app)
+        is CreatePollError.NoAppsAvailable -> stringResource(Res.string.error_no_apps_available)
         is CreatePollError.FailedCreate -> err.message.ifBlank { stringResource(Res.string.error_failed_create) }
         null -> null
     }
@@ -557,6 +564,80 @@ fun CreatePollScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
+                // App selector — a poll must belong to exactly one app so only that
+                // app receives it. Required: the Release/Schedule actions stay disabled
+                // until an app is chosen.
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        Text(
+                            text = stringResource(Res.string.target_app).uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        var appExpanded by remember { mutableStateOf(false) }
+                        val selectedApp =
+                            viewModel.state.apps.firstOrNull { it.id == viewModel.state.appId }
+                        ExposedDropdownMenuBox(
+                            expanded = appExpanded,
+                            onExpandedChange = { appExpanded = it }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable { appExpanded = true }
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = selectedApp?.name
+                                        ?: stringResource(Res.string.select_app_placeholder),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (selectedApp != null) MaterialTheme.colorScheme.onBackground
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            ExposedDropdownMenu(
+                                expanded = appExpanded,
+                                onDismissRequest = { appExpanded = false }
+                            ) {
+                                viewModel.state.apps.forEach { appOption ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                appOption.name,
+                                                color = MaterialTheme.colorScheme.onBackground
+                                            )
+                                        },
+                                        onClick = {
+                                            viewModel.onAppChanged(appOption.id)
+                                            appExpanded = false
+                                        },
+                                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (viewModel.state.apps.isEmpty())
+                                stringResource(Res.string.error_no_apps_available)
+                            else stringResource(Res.string.target_app_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     // Duration dropdown
                     AppCard(modifier = Modifier.weight(1f)) {
@@ -750,7 +831,7 @@ fun CreatePollScreen(
                                     .pointerHoverIcon(PointerIcon.Hand),
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                enabled = !viewModel.state.isLoading
+                                enabled = viewModel.state.appId != null && !viewModel.state.isLoading
                             ) {
                                 Icon(
                                     IconGlobe,
@@ -769,7 +850,7 @@ fun CreatePollScreen(
                                     1.dp,
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                                 ),
-                                enabled = !viewModel.state.isLoading
+                                enabled = viewModel.state.appId != null && !viewModel.state.isLoading
                             ) {
                                 Text(
                                     stringResource(Res.string.schedule),

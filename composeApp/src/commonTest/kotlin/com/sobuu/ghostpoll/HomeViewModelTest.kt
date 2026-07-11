@@ -50,7 +50,8 @@ class HomeViewModelTest {
         id: String = "id",
         status: String,
         scheduledAt: Long = now(),
-        durationHours: Int = 24
+        durationHours: Int = 24,
+        appId: String? = null
     ): Poll {
         val expiresAt = scheduledAt + durationHours * 3_600_000L
         return Poll(
@@ -59,7 +60,8 @@ class HomeViewModelTest {
             duration = durationHours,
             scheduledAt = scheduledAt,
             expiresAt = expiresAt,
-            status = status
+            status = status,
+            appId = appId
         )
     }
 
@@ -106,6 +108,51 @@ class HomeViewModelTest {
         assertTrue(vm.scheduledPolls.isEmpty())
         assertTrue(vm.activePolls.isEmpty())
         assertTrue(vm.finishedPolls.isEmpty())
+    }
+
+    // -----------------------------------------------------------------------
+    // Filter by app
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun `selecting an app filters each status list to that app's polls`() {
+        val vm = HomeViewModel()
+        vm.polls = listOf(
+            makePoll("a", "scheduled", appId = "app-1"),
+            makePoll("b", "active", appId = "app-1"),
+            makePoll("c", "active", appId = "app-2"),
+            makePoll("d", "finished", appId = "app-1"),
+            makePoll("e", "finished", appId = null) // legacy, no app
+        )
+        vm.onAppFilterChanged("app-1")
+        assertEquals(listOf("a"), vm.scheduledPolls.map { it.id })
+        assertEquals(listOf("b"), vm.activePolls.map { it.id })
+        assertEquals(listOf("d"), vm.finishedPolls.map { it.id })
+    }
+
+    @Test
+    fun `All apps filter shows every app's polls including legacy unassigned`() {
+        val vm = HomeViewModel()
+        vm.polls = listOf(
+            makePoll("a", "active", appId = "app-1"),
+            makePoll("b", "active", appId = "app-2"),
+            makePoll("c", "active", appId = null)
+        )
+        // Default (null) filter = "All apps".
+        assertEquals(listOf("a", "b", "c"), vm.activePolls.map { it.id })
+        vm.onAppFilterChanged("app-2")
+        assertEquals(listOf("b"), vm.activePolls.map { it.id })
+        vm.onAppFilterChanged(null) // back to All apps
+        assertEquals(listOf("a", "b", "c"), vm.activePolls.map { it.id })
+    }
+
+    @Test
+    fun `apps load into state on init`() {
+        val vm = HomeViewModel(
+            fetchPolls = { emptyList() },
+            listApps = { listOf(AppWithMaskedKey("x", "App X", 0, null, "•••")) }
+        )
+        assertEquals(listOf("x"), vm.apps.map { it.id })
     }
 
     // -----------------------------------------------------------------------

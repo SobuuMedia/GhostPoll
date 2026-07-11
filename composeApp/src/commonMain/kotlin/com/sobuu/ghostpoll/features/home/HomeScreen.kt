@@ -21,9 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -54,6 +57,7 @@ import com.sobuu.ghostpoll.ui.IconArrowForward
 import com.sobuu.ghostpoll.ui.IconPoll
 import ghostpoll.composeapp.generated.resources.Res
 import ghostpoll.composeapp.generated.resources.active_polls
+import ghostpoll.composeapp.generated.resources.all_apps
 import ghostpoll.composeapp.generated.resources.app_name
 import ghostpoll.composeapp.generated.resources.archive
 import ghostpoll.composeapp.generated.resources.by_removed_user
@@ -160,7 +164,8 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     isWide: Boolean,
     onMenuClick: () -> Unit,
-    onCreatePoll: () -> Unit
+    onCreatePoll: () -> Unit,
+    onOpenQuarantine: (pollId: String) -> Unit = {}
 ) {
     val now = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
     val dateSubtitle = "${monthString(now.monthNumber)} ${now.dayOfMonth}, ${now.year}"
@@ -171,6 +176,61 @@ fun HomeScreen(
             subtitle = dateSubtitle,
             onMenuClick = onMenuClick.takeIf { !isWide }
         ) {
+            // Filter polls by app. Hidden until at least one app exists.
+            if (viewModel.apps.isNotEmpty()) {
+                var filterExpanded by remember { mutableStateOf(false) }
+                val selectedName = viewModel.apps
+                    .firstOrNull { it.id == viewModel.selectedAppId }
+                    ?.name
+                    ?: stringResource(Res.string.all_apps)
+                Box {
+                    OutlinedButton(
+                        onClick = { filterExpanded = true },
+                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = selectedName,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = filterExpanded,
+                        onDismissRequest = { filterExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(Res.string.all_apps),
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            },
+                            onClick = {
+                                viewModel.onAppFilterChanged(null)
+                                filterExpanded = false
+                            },
+                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                        )
+                        viewModel.apps.forEach { app ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        app.name,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                },
+                                onClick = {
+                                    viewModel.onAppFilterChanged(app.id)
+                                    filterExpanded = false
+                                },
+                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+            }
             Button(
                 onClick = onCreatePoll,
                 modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
@@ -194,8 +254,8 @@ fun HomeScreen(
                 retryLabel = stringResource(Res.string.retry)
             )
 
-            isWide -> WideLayout(viewModel = viewModel)
-            else -> NarrowLayout(viewModel = viewModel)
+            isWide -> WideLayout(viewModel = viewModel, onOpenQuarantine = onOpenQuarantine)
+            else -> NarrowLayout(viewModel = viewModel, onOpenQuarantine = onOpenQuarantine)
         }
     }
 }
@@ -205,7 +265,7 @@ fun HomeScreen(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun WideLayout(viewModel: HomeViewModel) {
+private fun WideLayout(viewModel: HomeViewModel, onOpenQuarantine: (String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -247,7 +307,7 @@ private fun WideLayout(viewModel: HomeViewModel) {
 }
 
 @Composable
-private fun NarrowLayout(viewModel: HomeViewModel) {
+private fun NarrowLayout(viewModel: HomeViewModel, onOpenQuarantine: (String) -> Unit) {
     val tabs = listOf(
         stringResource(Res.string.tab_scheduled),
         stringResource(Res.string.tab_active),
@@ -324,7 +384,8 @@ private fun DashboardColumn(
     showResults: Boolean,
     modifier: Modifier = Modifier,
     emptyMessage: String = "",
-    onArchive: ((Poll) -> Unit)? = null
+    onArchive: ((Poll) -> Unit)? = null,
+    onOpenQuarantine: ((String) -> Unit)? = null
 ) {
     var page by remember(polls) { mutableStateOf(0) }
 
@@ -360,7 +421,8 @@ private fun DashboardColumn(
                 results = pollResults,
                 writeIns = fullResults?.writeIns ?: emptyList(),
                 timeLabel = timeLabel(poll),
-                onArchive = onArchive?.let { { it(poll) } }
+                onArchive = onArchive?.let { { it(poll) } },
+                onOpenQuarantine = onOpenQuarantine
             )
 
             if (polls.size > 1) {
@@ -425,7 +487,8 @@ private fun NewPollResultCard(
     results: Map<String, Int>,
     writeIns: List<String> = emptyList(),
     timeLabel: TimeLabel,
-    onArchive: (() -> Unit)? = null
+    onArchive: (() -> Unit)? = null,
+    onOpenQuarantine: ((String) -> Unit)? = null
 ) {
     val translation = poll.translations.firstOrNull()
     val options = translation?.options ?: emptyList()
@@ -463,6 +526,12 @@ private fun NewPollResultCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatusBadge(timeLabel)
                 PollTypeBadge(poll.multipleChoice)
+                if (poll.quarantineCount > 0 && onOpenQuarantine != null) {
+                    QuarantineBadge(
+                        count = poll.quarantineCount,
+                        onClick = { onOpenQuarantine(poll.id) }
+                    )
+                }
             }
             val creatorText = if (poll.createdBy != null) {
                 stringResource(Res.string.by_user, poll.createdBy)
@@ -769,6 +838,30 @@ private fun ErrorState(message: String, onRetry: () -> Unit, retryLabel: String)
             Text(message, color = MaterialTheme.colorScheme.error)
             Spacer(Modifier.height(8.dp))
             Button(onClick = onRetry) { Text(retryLabel) }
+        }
+    }
+}
+
+@Composable
+private fun QuarantineBadge(count: Int, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFFFEF3C7))
+            .clickable { onClick() }
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("\u26A0", style = MaterialTheme.typography.labelSmall)
+            Text(
+                text = "$count",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = Color(0xFF92400E)
+            )
         }
     }
 }

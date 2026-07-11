@@ -3,6 +3,7 @@ package com.sobuu.ghostpoll
 import com.sobuu.ghostpoll.db.PollTranslations
 import com.sobuu.ghostpoll.db.Polls
 import com.sobuu.ghostpoll.db.Responses
+import com.sobuu.ghostpoll.db.ResponsesQuarantine
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.deleteWhere
@@ -39,7 +40,9 @@ object PollRepo {
         createdAt: Long,
         finishedAt: Long?,
         archivedAt: Long?,
-        createdBy: String?
+        createdBy: String?,
+        appId: String?,
+        quarantineCount: Int = 0
     ): Poll {
         val expiresAt = scheduledAt + duration * 3_600_000L
         val now = System.currentTimeMillis()
@@ -71,21 +74,43 @@ object PollRepo {
             createdAt,
             effectiveFinishedAt,
             archivedAt,
-            createdBy
+            createdBy,
+            appId,
+            quarantineCount
         )
     }
 
     /**
-     * Returns all polls, optionally filtered to a single language.
+     * Returns all polls, optionally filtered to a single language and app.
      *
      * When [language] is non-null, only translations matching that language
      * are included in the result. Polls with no matching translation still
      * appear in the list but with an empty [Poll.translations] list.
      *
-     * @param language IETF language tag to filter by, or `null` for all languages.
+     * When [activeOnly] is true, only polls with computed status "active" are
+     * returned. Public SDK routes set this to true to hide scheduled/finished
+     * polls. Admin routes set it to false.
+     *
+     * @param language   IETF language tag to filter by, or `null` for all languages.
+     * @param appId      Owning app id to scope to, or `null` for all apps (admin view).
+     * @param activeOnly When true, filter to active polls only.
      */
-    fun getAll(language: String? = null): List<Poll> = transaction {
-        val pollRows = Polls.selectAll().toList()
+    fun getAll(
+        language: String? = null,
+        appId: String? = null,
+        activeOnly: Boolean = false
+    ): List<Poll> = transaction {
+        val now = System.currentTimeMillis()
+        val allRows = (
+                if (appId != null) Polls.selectAll().where { Polls.appId eq appId }
+                else Polls.selectAll()
+                ).toList()
+        val pollRows = if (activeOnly) {
+            allRows.filter { row ->
+                val expires = row[Polls.scheduledAt] + row[Polls.duration] * 3_600_000L
+                row[Polls.scheduledAt] <= now && expires > now
+            }
+        } else allRows
         pollRows.mapNotNull { pollRow ->
             val id = pollRow[Polls.id]
             val translationRows = PollTranslations
@@ -116,7 +141,10 @@ object PollRepo {
                 createdAt = pollRow[Polls.createdAt],
                 finishedAt = pollRow[Polls.finishedAt],
                 archivedAt = pollRow[Polls.archivedAt],
-                createdBy = pollRow[Polls.createdBy]
+                createdBy = pollRow[Polls.createdBy],
+                appId = pollRow[Polls.appId],
+                quarantineCount = ResponsesQuarantine.selectAll()
+                    .where { ResponsesQuarantine.pollId eq id }.count().toInt()
             )
         }
     }
@@ -140,6 +168,7 @@ object PollRepo {
             it[Polls.allowOther] = request.allowOther
             it[Polls.createdAt] = now
             it[Polls.createdBy] = createdBy
+            it[Polls.appId] = request.appId.takeIf { id -> id.isNotBlank() }
         }
         request.translations.forEach { translation ->
             PollTranslations.insert {
@@ -160,7 +189,8 @@ object PollRepo {
             now,
             null,
             null,
-            createdBy
+            createdBy,
+            request.appId.takeIf { id -> id.isNotBlank() }
         )
     }
 
@@ -171,12 +201,14 @@ object PollRepo {
      * data layer; rate limiting at the API layer is the primary guard.
      */
     fun saveResponse(response: PollResponse) = transaction {
+        val now = System.currentTimeMillis()
         Responses.insert {
             it[pollId] = response.pollId
             it[answer] = response.answer
             it[isFreeText] = response.isFreeText
             it[language] = response.language
-            it[timestamp] = System.currentTimeMillis()
+            it[timestamp] = now
+            it[firstSeenAt] = now
         }
     }
 
@@ -276,7 +308,8 @@ object PollRepo {
                     createdAt = pollRow[Polls.createdAt],
                     finishedAt = pollRow[Polls.finishedAt],
                     archivedAt = pollRow[Polls.archivedAt],
-                    createdBy = pollRow[Polls.createdBy]
+                    createdBy = pollRow[Polls.createdBy],
+                    appId = pollRow[Polls.appId]
                 )
             }
     }

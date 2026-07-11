@@ -11,4 +11,5 @@ package com.ghostpoll.sdk
 internal expect class SeenPollsStore() : SeenPollsStoreContract {
     override fun hasSeenPoll(pollId: String): Boolean
     override fun markAsSeen(pollId: String)
+    override fun installId(): String
 }

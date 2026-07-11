@@ -23,34 +23,46 @@ GhostPoll is an open-source, self-hostable poll platform with three parts:
 
 Responses are anonymous. No cookies, no device fingerprinting, no PII.
 
+### Security model
+
+The SDK API key (`gp_…`) is a **publishable, app-scoped credential** — it ships in client
+applications including F-Droid and wasm bundles. It is not a secret and is safe to commit to
+public repositories.
+
+Publishing the key grants an attacker only:
+
+- Read access to **active** polls of the key's own app (scheduled/finished polls are hidden).
+- Write access to submit responses to those active polls.
+
+Aggregated results, poll management, and key rotation all require a dashboard login (Bearer
+session, RBAC-enforced). Abuse is bounded by per-key rate limits, per-install throttling,
+daily ingest quotas, content dedup, and a quarantine/review system.
+
+**Full threat model:** [
+`docs/security/publishable-api-key.md`](docs/security/publishable-api-key.md)
+
 ---
 
 ## Quick start (self-hosted, Docker)
 
-```bash
-# 1. Build the admin dashboard (one-time)
-./scripts/build-dashboard.sh
+One command brings up the whole stack — PostgreSQL, the Ktor API, and the admin dashboard:
 
-# 2. Copy and edit env vars
+```bash
+# 1. Copy and edit env vars (set ADMIN_* and POSTGRES_*)
 cp .env.example .env
 
-# 3. Start
-docker compose up -d
+# 2. Build + start everything
+docker compose up --build
 ```
 
-Open `http://localhost` — log in with the credentials from your `.env` file.
+Open `http://localhost:5050` and log in with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from your
+`.env`.
 
-### With PostgreSQL instead of SQLite
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
-```
-
-### Pre-built server image (no build step)
-
-```bash
-docker pull ghcr.io/sobuu/ghostpoll:latest
-```
+The dashboard (served by nginx) talks to the API through a same-origin `/api` proxy, so only the
+dashboard port (`5050`) needs to be exposed. The first build compiles the Kotlin/Wasm dashboard and
+downloads the
+Android SDK (the shared Compose modules declare an Android target), so it takes a while; subsequent
+builds are cached. Data is persisted in the `pgdata` Docker volume.
 
 ---
 
@@ -60,7 +72,7 @@ docker pull ghcr.io/sobuu/ghostpoll:latest
 
 ```kotlin
 // build.gradle.kts
-implementation("com.ghostpoll:sdk:0.1.0")
+implementation("io.github.sobuumedia:ghostpoll-sdk:0.2.5")
 ```
 
 ```kotlin

@@ -58,7 +58,11 @@ data class Poll(
     /** Unix epoch milliseconds when the poll was archived. */
     val archivedAt: Long? = null,
     /** Username of the user who created this poll. */
-    val createdBy: String? = null
+    val createdBy: String? = null,
+    /** ID of the app this poll belongs to; null for legacy polls with no app. */
+    val appId: String? = null,
+    /** Number of quarantined responses (admin view). */
+    val quarantineCount: Int = 0
 )
 
 /** Credentials for the admin login endpoint. */
@@ -77,7 +81,9 @@ data class CreatePollRequest(
     val scheduledAt: Long,
     val multipleChoice: Boolean = true,
     /** Whether respondents may add a free-text ("Other") write-in answer. */
-    val allowOther: Boolean = false
+    val allowOther: Boolean = false,
+    /** ID of the app this poll belongs to. Required — the backend rejects a blank value. */
+    val appId: String
 )
 
 /** Aggregated vote counts for a poll, with optional per-language breakdown. */
@@ -150,6 +156,23 @@ data class UserInfo(val username: String, val role: String, val createdAt: Long)
 @Serializable
 data class CreateUserRequest(val username: String, val password: String, val role: String)
 
+/** One quarantined response entry. */
+@Serializable
+data class QuarantineEntry(
+    val id: Int,
+    val answer: String,
+    val language: String,
+    val isFreeText: Boolean,
+    val timestamp: Long,
+    val installHashTruncated: String? = null,
+    val reason: String,
+    val quarantinedAt: Long
+)
+
+/** Wrapper for the list quarantine endpoint. */
+@Serializable
+data class QuarantineListResponse(val pollId: String, val responses: List<QuarantineEntry>)
+
 /** Selects which server implementation the dashboard and SDK talk to. */
 enum class ServerBackend { KTOR, PHP }
 
@@ -189,13 +212,18 @@ object PollClient {
     // -----------------------------------------------------------------------
 
     /** Active server backend. Change this constant to switch backends. */
-    val ACTIVE_BACKEND = ServerBackend.PHP
+    val ACTIVE_BACKEND = ServerBackend.KTOR
 
-    /** URL used when ACTIVE_BACKEND == ServerBackend.KTOR (local or Docker). */
-    private const val KTOR_BASE_URL = "http://localhost:9000"
+    /**
+     * URL used when ACTIVE_BACKEND == ServerBackend.KTOR (local or Docker).
+     * `/api` is a same-origin path proxied by nginx to the Ktor server, so the
+     * dashboard works behind the Docker stack regardless of host. For a local
+     * `./gradlew :server:run`, point this at e.g. "http://localhost:8081".
+     */
+    private const val KTOR_BASE_URL = "/api"
 
     /** URL used when ACTIVE_BACKEND == ServerBackend.PHP (shared hosting). */
-    private const val PHP_BASE_URL = "https://ghostpoll.getsobuu.com"
+    private const val PHP_BASE_URL = "https://your-ghostpoll-host.example"
 
     /** Resolved base URL for the active backend. */
     val BASE_URL: String = when (ACTIVE_BACKEND) {
@@ -506,7 +534,28 @@ object PollClient {
         checkStatus(response)
     }
 
-    /** Clears the in-memory session token (call on logout). */
+    suspend fun fetchQuarantine(pollId: String): QuarantineListResponse {
+        val response = client.get("$BASE_URL/admin/quarantine/$pollId") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        checkStatus(response)
+        return response.body()
+    }
+
+    suspend fun releaseQuarantine(id: Int) {
+        val response = client.post("$BASE_URL/admin/quarantine/$id/release") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        checkStatus(response)
+    }
+
+    suspend fun discardQuarantine(id: Int) {
+        val response = client.post("$BASE_URL/admin/quarantine/$id/discard") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        checkStatus(response)
+    }
+
     fun clearToken() {
         token = null
     }

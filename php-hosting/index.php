@@ -3,6 +3,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/serialization.php';
+require_once __DIR__ . '/src/installs.php';
+require_once __DIR__ . '/src/quarantine.php';
+require_once __DIR__ . '/src/audit.php';
 
 // ---------------------------------------------------------------------------
 // Global exception handler — prevents PDO/internal errors leaking to the client
@@ -121,7 +124,12 @@ function body(): array {
 }
 
 /**
- * Generic per-IP rate limiter using the database.
+ * Generic per-client rate limiter using the database.
+ *
+ * Stores the client IP as an SHA-256 hash in `rate_limits.ip_hash` (never the
+ * raw IP — matches the no-raw-PII policy documented in schema.sql). Each call
+ * is bucketed by `<action>:<ipHash>` so different actions and clients are
+ * counted independently.
  *
  * @param string $ip      Client IP address.
  * @param string $action  Action identifier (e.g. 'login', 'response').
@@ -129,18 +137,22 @@ function body(): array {
  * @param int    $windowMs Window size in milliseconds.
  */
 function rate_limit_check(string $ip, string $action, int $limit, int $windowMs): void {
-    $db = get_db();
+    $db    = get_db();
+    $ipHash    = hash('sha256', $ip);
+    $bucketKey = $action . ':' . $ipHash;
     $windowStart = now_ms() - $windowMs;
-    $db->prepare('DELETE FROM rate_limits WHERE attempted_at < ?')->execute([$windowStart]);
-    $countStmt = $db->prepare('SELECT COUNT(*) FROM rate_limits WHERE ip = ? AND action = ? AND attempted_at >= ?');
-    $countStmt->execute([$ip, $action, $windowStart]);
+    $db->prepare('DELETE FROM rate_limits WHERE bucket_key = ? AND attempted_at < ?')
+       ->execute([$bucketKey, $windowStart]);
+    $countStmt = $db->prepare('SELECT COUNT(*) FROM rate_limits WHERE bucket_key = ? AND action = ? AND attempted_at >= ?');
+    $countStmt->execute([$bucketKey, $action, $windowStart]);
     if ((int) $countStmt->fetchColumn() >= $limit) {
         http_response_code(429);
         header('Retry-After: ' . (int) ceil($windowMs / 1000));
         echo json_encode(['error' => 'Too many requests. Try again later.']);
         exit;
     }
-    $db->prepare('INSERT INTO rate_limits (ip, action, attempted_at) VALUES (?, ?, ?)')->execute([$ip, $action, now_ms()]);
+    $db->prepare('INSERT INTO rate_limits (ip_hash, action, bucket_key, attempted_at) VALUES (?, ?, ?, ?)')
+       ->execute([$ipHash, $action, $bucketKey, now_ms()]);
 }
 
 // ---------------------------------------------------------------------------
@@ -176,18 +188,111 @@ function mask_api_key(string $key): string {
 
 /** Returns true if the given key matches any registered app's active key. */
 function is_valid_api_key(?string $key): bool {
-    if ($key === null || $key === '') return false;
-    $db   = get_db();
-    $stmt = $db->prepare('SELECT 1 FROM app_api_keys WHERE key_value = ? LIMIT 1');
-    $stmt->execute([$key]);
-    return (bool) $stmt->fetchColumn();
+    return app_id_for_key($key) !== null;
 }
 
-function require_api_key(): void {
-    $key = $_SERVER['HTTP_X_GHOSTPOLL_KEY'] ?? null;
-    if (!is_valid_api_key($key)) {
+/** Resolves the app_id that owns the given API key, or null if the key is unknown. */
+function app_id_for_key(?string $key): ?array {
+    if ($key === null || $key === '') return null;
+    $hash = key_sha256($key);
+    $db   = get_db();
+    $stmt = $db->prepare('SELECT app_id, key_last4 FROM app_api_keys WHERE key_sha256 = ? LIMIT 1');
+    $stmt->execute([$hash]);
+    $row = $stmt->fetch();
+    if ($row !== false) {
+        return ['app_id' => (string) $row['app_id'], 'grace' => false, 'key_last4' => (string) $row['key_last4']];
+    }
+    $now = now_ms();
+    $stmt = $db->prepare(
+        'SELECT app_id, key_last4 FROM app_api_keys_previous WHERE key_sha256 = ? AND revokes_at > ? LIMIT 1'
+    );
+    $stmt->execute([$hash, $now]);
+    $row = $stmt->fetch();
+    return $row !== false
+        ? ['app_id' => (string) $row['app_id'], 'grace' => true, 'key_last4' => (string) $row['key_last4']]
+        : null;
+}
+
+/** SHA-256 hex hash of a raw API key string. */
+function key_sha256(string $rawKey): string {
+    return hash('sha256', $rawKey);
+}
+
+/** Returns the last 4 characters of a raw key. */
+function key_last4(string $rawKey): string {
+    return substr($rawKey, -4);
+}
+
+/**
+ * Validates the caller's API key and returns the key info array.
+ * Responds 401 and never returns on failure.
+ * Returns ['app_id' => ..., 'grace' => bool, 'key_last4' => ...]
+ */
+function require_api_key(): array {
+    $key   = $_SERVER['HTTP_X_GHOSTPOLL_KEY'] ?? null;
+    $info  = app_id_for_key($key);
+    if ($info === null) {
         error_out(401, 'Invalid or missing API key');
     }
+    return $info;
+}
+
+/**
+ * Per-app origin allowlist check. Called at the top of public SDK routes.
+ * When apps.allowed_origins is set (non-null, non-empty), the request's
+ * Origin (or Referer, parsed to origin) must be in the list.
+ * Mobile app requests (no Origin/Referer) are permitted by default.
+ */
+function check_origin(string $appId): void {
+    $db = get_db();
+    $stmt = $db->prepare('SELECT allowed_origins FROM apps WHERE id = ? LIMIT 1');
+    $stmt->execute([$appId]);
+    $origins = $stmt->fetchColumn();
+    if (!$origins || trim((string) $origins) === '') return;
+
+    $allowed = array_map('trim', explode(',', $origins));
+    $origin  = $_SERVER['HTTP_ORIGIN'] ?? null;
+    if ($origin === null) {
+        $referer = $_SERVER['HTTP_REFERER'] ?? null;
+        if ($referer !== null) {
+            $parsed = parse_url($referer);
+            if ($parsed !== false && isset($parsed['scheme'], $parsed['host'])) {
+                $port = isset($parsed['port']) ? ':' . $parsed['port'] : '';
+                $origin = $parsed['scheme'] . '://' . $parsed['host'] . $port;
+            }
+        }
+    }
+    if ($origin === null) return; // mobile path
+    if (!in_array($origin, $allowed, true)) {
+        error_out(403, 'origin_forbidden');
+    }
+}
+
+/**
+ * Per-key rate limiter for public SDK endpoints.
+ * Uses the rate_limits table keyed on bucket_key; no IP stored.
+ */
+function enforce_key_rate_limit(string $keySha256, string $action, int $limit, int $windowMs): void {
+    $db = get_db();
+    $bucketKey = $action . ':' . $keySha256;
+    $windowStart = now_ms() - $windowMs;
+    $db->prepare(
+        'DELETE FROM rate_limits WHERE bucket_key = ? AND attempted_at < ?'
+    )->execute([$bucketKey, $windowStart]);
+    $countStmt = $db->prepare(
+        'SELECT COUNT(*) FROM rate_limits WHERE bucket_key = ? AND attempted_at >= ?'
+    );
+    $countStmt->execute([$bucketKey, $windowStart]);
+    if ((int) $countStmt->fetchColumn() >= $limit) {
+        $retrySec = (int) ceil($windowMs / 1000);
+        http_response_code(429);
+        header("Retry-After: $retrySec");
+        echo json_encode(['error' => 'Too many requests. Try again later.']);
+        exit;
+    }
+    $db->prepare(
+        'INSERT INTO rate_limits (ip_hash, action, bucket_key, attempted_at) VALUES (?, ?, ?, ?)'
+    )->execute(['', $action, $bucketKey, now_ms()]);
 }
 
 // ---------------------------------------------------------------------------
@@ -259,6 +364,8 @@ function require_role(string ...$allowedRoles): array {
 // ---------------------------------------------------------------------------
 
 function validate_create_poll(array $req): ?string {
+    if (!isset($req['appId']) || !is_string($req['appId']) || trim($req['appId']) === '')
+        return 'appId is required';
     if (empty($req['translations'])) return 'At least one translation is required';
     $duration = $req['duration'] ?? 24;
     if (!is_int($duration) || $duration < 1 || $duration > 168)
@@ -299,9 +406,43 @@ function validate_poll_response(array $req): ?string {
 // DB read helpers
 // ---------------------------------------------------------------------------
 
-function fetch_polls(?string $language): array {
-    $db       = get_db();
-    $pollStmt = $db->query('SELECT * FROM polls');
+/**
+ * Fetches polls, optionally filtered by language and by owning app.
+ *
+ * @param string|null $language   Only include translations for this language (and
+ *                                skip polls lacking it) when non-null.
+ * @param string|null $appId      When non-null, only polls belonging to this app
+ *                                are returned. The admin dashboard passes null to
+ *                                see every poll across all apps.
+ * @param bool        $activeOnly When true, only polls with status "active" are
+ *                                returned. Public SDK routes set this to true.
+ */
+function fetch_polls(?string $language, ?string $appId = null, bool $activeOnly = false): array {
+    $db  = get_db();
+    $now = now_ms();
+    if ($appId !== null) {
+        $sql = 'SELECT * FROM polls WHERE app_id = ?';
+        if ($activeOnly) {
+            $sql .= ' AND scheduled_at <= ? AND (scheduled_at + duration * 3600000) > ?';
+        }
+        $pollStmt = $db->prepare($sql);
+        if ($activeOnly) {
+            $pollStmt->execute([$appId, $now, $now]);
+        } else {
+            $pollStmt->execute([$appId]);
+        }
+    } else {
+        $sql = 'SELECT * FROM polls';
+        if ($activeOnly) {
+            $sql .= ' WHERE scheduled_at <= ? AND (scheduled_at + duration * 3600000) > ?';
+        }
+        if ($activeOnly) {
+            $pollStmt = $db->prepare($sql);
+            $pollStmt->execute([$now, $now]);
+        } else {
+            $pollStmt = $db->query($sql);
+        }
+    }
     $polls    = [];
     foreach ($pollStmt->fetchAll() as $row) {
         $tStmt = $db->prepare(
@@ -412,41 +553,157 @@ if ($method === 'POST' && $path === '/auth/login') {
 
 // ---- GET /polls ----
 if ($method === 'GET' && $path === '/polls') {
-    require_api_key();
+    $keyInfo = require_api_key();
+    $appId   = $keyInfo['app_id'];
+    check_origin($appId);
+    enforce_key_rate_limit(
+        key_sha256($_SERVER['HTTP_X_GHOSTPOLL_KEY'] ?? ''),
+        'read',
+        20,
+        60_000
+    );
     $lang = $_GET['lang'] ?? null;
     if ($lang !== null && !in_array($lang, ALLOWED_LANGUAGES, true)) {
         error_out(400, 'Unsupported language: ' . $lang);
     }
-    json_out(200, fetch_polls($lang));
+    json_out(200, fetch_polls($lang, $appId, activeOnly: true));
 }
 
 // ---- POST /polls/{id}/responses ----
 if ($method === 'POST' && isset($matches[1]) && $matches[1] !== '' && str_ends_with($matches[1], '/responses')) {
-    require_api_key();
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-    rate_limit_check($ip, 'response', 30, 60_000);
+    $keyInfo  = require_api_key();
+    $appId    = $keyInfo['app_id'];
+    $grace    = $keyInfo['grace'];
+    $keyLast4 = $keyInfo['key_last4'];
+
+    // Stage 1 — origin allowlist
+    check_origin($appId);
+
+    // Stage 2 — per-key rate limit (1 read = 60/min; 1/10 for grace keys)
+    enforce_key_rate_limit(
+        key_sha256($_SERVER['HTTP_X_GHOSTPOLL_KEY'] ?? ''),
+        'response',
+        $grace ? 1 : 10,
+        60_000
+    );
+
     $pollId = $matches[2];
     $req    = body();
     $err    = validate_poll_response($req);
-    if ($err !== null) error_out(400, $err);
-    $db = get_db();
+    if ($err !== null) {
+        audit_log($appId, $keyLast4, null, 'response', 'rejected_schema');
+        error_out(400, $err);
+    }
+
+    $db         = get_db();
+    $now        = now_ms();
+    $answer     = trim($req['answer']);
+    $language   = $req['language'] ?? 'en';
     $isFreeText = isset($req['isFreeText']) ? (bool) $req['isFreeText'] : false;
+
+    // Verify the poll exists, belongs to this app, and is active
+    $pollStmt = $db->prepare(
+        'SELECT app_id, scheduled_at, duration, max_responses FROM polls WHERE id = ? LIMIT 1'
+    );
+    $pollStmt->execute([$pollId]);
+    $pollRow = $pollStmt->fetch();
+    if ($pollRow === false || $pollRow['app_id'] !== $appId) {
+        audit_log($appId, $keyLast4, null, 'response', 'rejected_cross_app');
+        error_out(404, 'Poll not found');
+    }
+
+    $expiresAt = (int) $pollRow['scheduled_at'] + (int) $pollRow['duration'] * 3_600_000;
+    if ($now < (int) $pollRow['scheduled_at']) {
+        // scheduled — not yet active
+        audit_log($appId, $keyLast4, null, 'response', 'rejected_non_active');
+        error_out(409, 'Poll is not active');
+    }
+    if ($now >= $expiresAt) {
+        // finished
+        audit_log($appId, $keyLast4, null, 'response', 'rejected_non_active');
+        error_out(409, 'Poll is not active');
+    }
+
+    // Per-install check
+    $installIdRaw = $_SERVER['HTTP_X_GHOSTPOLL_INSTALL'] ?? null;
+    $installHash  = null;
+    $installRevoked = false;
+    if ($installIdRaw !== null && $installIdRaw !== '') {
+        $installResult = enforce_install_limits($appId, $installIdRaw);
+        if ($installResult !== null) {
+            $installHash = $installResult['hash'];
+            if ($installResult['revoked']) {
+                quarantine_response($pollId, $answer, $language, $isFreeText, $installHash, 'install_revoked');
+                audit_log($appId, $keyLast4, $installHash, 'response', 'quarantined_install_revoked');
+                error_out(403, 'Install has been revoked due to anomalous activity.');
+            }
+        }
+    }
+
+    // Daily quota check
+    $quotaStmt = $db->prepare(
+        'SELECT daily_quota FROM apps WHERE id = ? LIMIT 1'
+    );
+    $quotaStmt->execute([$appId]);
+    $quota = (int) $quotaStmt->fetchColumn();
+    if ($quota > 0) {
+        $qtyStmt = $db->prepare(
+            'SELECT COUNT(*) FROM responses WHERE poll_id IN (SELECT id FROM polls WHERE app_id = ?) AND timestamp > ?'
+        );
+        $qtyStmt->execute([$appId, $now - 86_400_000]);
+        if ((int) $qtyStmt->fetchColumn() >= $quota) {
+            quarantine_response($pollId, $answer, $language, $isFreeText, $installHash, 'quota_exceeded');
+            audit_log($appId, $keyLast4, $installHash, 'response', 'quarantined_quota');
+            json_out(200, ['status' => 'ok']);
+        }
+    }
+
+    // Per-poll cap check
+    $maxResp = $pollRow['max_responses'];
+    if ($maxResp !== null) {
+        $capStmt = $db->prepare('SELECT COUNT(*) FROM responses WHERE poll_id = ?');
+        $capStmt->execute([$pollId]);
+        if ((int) $capStmt->fetchColumn() >= (int) $maxResp) {
+            quarantine_response($pollId, $answer, $language, $isFreeText, $installHash, 'poll_cap_exceeded');
+            audit_log($appId, $keyLast4, $installHash, 'response', 'quarantined_poll_cap');
+            json_out(200, ['status' => 'ok']);
+        }
+    }
+
+    // Content dedup (within 5 min for same install)
+    $isFree = $isFreeText ? 1 : 0;
+    $dedupStmt = $db->prepare(
+        'SELECT id FROM responses
+          WHERE poll_id = ? AND answer = ? AND language = ? AND is_free_text = ?
+            AND install_hash = ? AND first_seen_at > ?'
+    );
+    $dedupStmt->execute([$pollId, $answer, $language, $isFree, $installHash, $now - 300_000]);
+    $dupRow = $dedupStmt->fetch();
+    if ($dupRow !== false) {
+        $db->prepare('UPDATE responses SET occurrence_count = occurrence_count + 1 WHERE id = ?')
+           ->execute([$dupRow['id']]);
+        audit_log($appId, $keyLast4, $installHash, 'response', 'deduped');
+        json_out(200, ['status' => 'ok']);
+    }
+
+    // Accepted — insert into responses
     $db->prepare(
-        'INSERT INTO responses (poll_id, answer, is_free_text, language, timestamp) VALUES (?, ?, ?, ?, ?)'
-    )->execute([
-        $pollId,
-        trim($req['answer']),
-        $isFreeText ? 1 : 0,
-        $req['language'] ?? 'en',
-        now_ms(),
-    ]);
+        'INSERT INTO responses (poll_id, answer, is_free_text, language, timestamp,
+                                occurrence_count, install_hash, first_seen_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?)'
+    )->execute([$pollId, $answer, $isFree, $language, $now, $installHash, $now]);
+    audit_log($appId, $keyLast4, $installHash, 'response', 'accepted');
     json_out(200, ['status' => 'ok']);
 }
 
 // ---- GET /admin/polls ----
 if ($method === 'GET' && $path === '/admin/polls') {
     require_role('admin', 'editor', 'viewer');
-    json_out(200, fetch_polls(null));
+    $polls = fetch_polls(null);
+    foreach ($polls as &$poll) {
+        $poll['quarantineCount'] = quarantine_count_for_poll($poll['id']);
+    }
+    json_out(200, $polls);
 }
 
 // ---- POST /admin/polls ----
@@ -457,6 +714,7 @@ if ($method === 'POST' && $path === '/admin/polls') {
     if ($err !== null) error_out(400, $err);
 
     $id         = uuid();
+    $appId      = trim($req['appId']);
     $duration   = $req['duration'] ?? 24;
     $schedAt    = (int) $req['scheduledAt'];
     $multi      = isset($req['multipleChoice']) ? (bool) $req['multipleChoice'] : true;
@@ -464,10 +722,17 @@ if ($method === 'POST' && $path === '/admin/polls') {
     $createdBy  = $session['username'] ?? null;
     $db         = get_db();
 
+    // The poll must belong to a real app so app-scoped fetching can find it.
+    $appCheck = $db->prepare('SELECT 1 FROM apps WHERE id = ? LIMIT 1');
+    $appCheck->execute([$appId]);
+    if (!$appCheck->fetchColumn()) {
+        error_out(400, 'Unknown appId');
+    }
+
     $db->prepare(
-        'INSERT INTO polls (id, duration, scheduled_at, multiple_choice, allow_other, created_by)
-         VALUES (?, ?, ?, ?, ?, ?)'
-    )->execute([$id, $duration, $schedAt, $multi ? 1 : 0, $allowOther ? 1 : 0, $createdBy]);
+        'INSERT INTO polls (id, duration, scheduled_at, multiple_choice, allow_other, created_by, app_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?)'
+    )->execute([$id, $duration, $schedAt, $multi ? 1 : 0, $allowOther ? 1 : 0, $createdBy, $appId]);
 
     // Normalises a translation's optional "Other" label: trimmed, blank → null.
     $normOtherLabel = function (array $t): ?string {
@@ -504,6 +769,7 @@ if ($method === 'POST' && $path === '/admin/polls') {
             'multiple_choice' => $multi,
             'allow_other'    => $allowOther,
             'created_by'     => $createdBy,
+            'app_id'         => $appId,
         ],
         $translations
     ));
@@ -563,12 +829,12 @@ if ($method === 'GET' && $path === '/admin/apps') {
     $isAdmin = ($session['role'] === 'admin');
     $rows = $db->query(
         'SELECT a.id, a.name, a.created_at AS createdAt, a.created_by AS createdBy,
-                k.key_value AS keyValue,
+                k.key_last4 AS keyValue,
                 GROUP_CONCAT(aa.username SEPARATOR \',\') AS assignedTo
          FROM apps a
          LEFT JOIN app_api_keys k ON k.app_id = a.id
          LEFT JOIN app_assignments aa ON aa.app_id = a.id
-         GROUP BY a.id, a.name, a.created_at, a.created_by, k.key_value
+         GROUP BY a.id, a.name, a.created_at, a.created_by, k.key_last4
          ORDER BY a.created_at DESC'
     )->fetchAll();
     $out = [];
@@ -603,16 +869,19 @@ if ($method === 'POST' && $path === '/admin/apps') {
     if ($exists->fetchColumn()) {
         error_out(409, 'App name already in use');
     }
-    $newId  = generate_app_id();
-    $newKey = generate_api_key();
-    $now    = now_ms();
+    $newId    = generate_app_id();
+    $newKey   = generate_api_key();
+    $installSalt = bin2hex(random_bytes(32));
+    $now      = now_ms();
     $createdBy = $session['username'] ?? null;
     $db->beginTransaction();
     try {
-        $db->prepare('INSERT INTO apps (id, name, created_at, created_by) VALUES (?, ?, ?, ?)')
-           ->execute([$newId, $name, $now, $createdBy]);
-        $db->prepare('INSERT INTO app_api_keys (key_value, app_id, created_at) VALUES (?, ?, ?)')
-           ->execute([$newKey, $newId, $now]);
+        $db->prepare(
+            'INSERT INTO apps (id, name, created_at, created_by, install_salt) VALUES (?, ?, ?, ?, ?)'
+        )->execute([$newId, $name, $now, $createdBy, $installSalt]);
+        $db->prepare(
+            'INSERT INTO app_api_keys (key_sha256, app_id, key_last4, created_at) VALUES (?, ?, ?, ?)'
+        )->execute([key_sha256($newKey), $newId, key_last4($newKey), $now]);
         $assignedTo = $req['assignedTo'] ?? [];
         if (is_array($assignedTo)) {
             foreach ($assignedTo as $username) {
@@ -646,13 +915,13 @@ if ($method === 'GET' && isset($matches[6]) && $matches[6] !== '') {
     require_role('admin');
     $appId = $matches[6];
     $db    = get_db();
-    $stmt  = $db->prepare('SELECT key_value FROM app_api_keys WHERE app_id = ? LIMIT 1');
+    $stmt  = $db->prepare('SELECT key_last4 FROM app_api_keys WHERE app_id = ? LIMIT 1');
     $stmt->execute([$appId]);
-    $key = $stmt->fetchColumn();
-    if ($key === false) {
+    $keyLast4 = $stmt->fetchColumn();
+    if ($keyLast4 === false) {
         error_out(404, 'App not found');
     }
-    json_out(200, ['key' => $key]);
+    json_out(200, ['keyLast4' => (string) $keyLast4, 'note' => 'Full key shown only at creation/rotation time']);
 }
 
 // ---- POST /admin/apps/{id}/rotate-key ----
@@ -666,11 +935,33 @@ if ($method === 'POST' && isset($matches[7]) && $matches[7] !== '') {
         error_out(404, 'App not found');
     }
     $newKey = generate_api_key();
+    $now    = now_ms();
+    $graceExpiry = $now + 12 * 60 * 60 * 1000;
+    $newSalt = bin2hex(random_bytes(32));
     $db->beginTransaction();
     try {
-        $db->prepare('DELETE FROM app_api_keys WHERE app_id = ?')->execute([$appId]);
-        $db->prepare('INSERT INTO app_api_keys (key_value, app_id, created_at) VALUES (?, ?, ?)')
-           ->execute([$newKey, $appId, now_ms()]);
+        // Move old key to previous (12h grace)
+        $oldStmt = $db->prepare(
+            'SELECT key_sha256, key_last4, created_at FROM app_api_keys WHERE app_id = ? LIMIT 1'
+        );
+        $oldStmt->execute([$appId]);
+        $oldRow = $oldStmt->fetch();
+        if ($oldRow !== false) {
+            $db->prepare(
+                'INSERT INTO app_api_keys_previous (key_sha256, app_id, key_last4, created_at, revokes_at)
+                 VALUES (?, ?, ?, ?, ?)'
+            )->execute([
+                $oldRow['key_sha256'], $appId, $oldRow['key_last4'],
+                $oldRow['created_at'], $graceExpiry,
+            ]);
+            $db->prepare('DELETE FROM app_api_keys WHERE app_id = ?')->execute([$appId]);
+        }
+        $db->prepare(
+            'INSERT INTO app_api_keys (key_sha256, app_id, key_last4, created_at) VALUES (?, ?, ?, ?)'
+        )->execute([key_sha256($newKey), $appId, key_last4($newKey), $now]);
+        // Rotate install_salt and clear old install hashes
+        $db->prepare('UPDATE apps SET install_salt = ? WHERE id = ?')->execute([$newSalt, $appId]);
+        $db->prepare('DELETE FROM install_meta WHERE app_id = ?')->execute([$appId]);
         $db->commit();
     } catch (\PDOException $e) {
         $db->rollBack();
@@ -795,6 +1086,63 @@ if ($method === 'DELETE' && isset($matches[5]) && $matches[5] !== '') {
     $db = get_db();
     $db->prepare('DELETE FROM users WHERE username = ?')->execute([$targetUser]);
     json_out(200, ['status' => 'ok']);
+}
+
+// ---- GET /admin/polls/{id}/quarantine ----
+if ($method === 'GET' && isset($matches[3]) && $matches[3] !== '') {
+    // The regex /admin/polls/([^/]+) already matched — quota routes are served
+    // via /admin/polls/{id}/quarantine which doesn't match a simple /admin/polls/{id}.
+    // The URL route for quarantine is: /admin/polls/{id}/quarantine
+    // We check for this pattern separately below.
+}
+
+// ---- Quarantine management: /admin/polls/{id}/quarantine ----
+$quarantineMatch = [];
+if ($method === 'GET' && preg_match('#^/admin/polls/([^/]+)/quarantine$#', $path, $quarantineMatch)) {
+    require_role('admin', 'editor', 'viewer');
+    $pollId = $quarantineMatch[1];
+    $db = get_db();
+    $stmt = $db->prepare(
+        'SELECT id, answer, language, is_free_text, timestamp, install_hash, reason, quarantined_at
+         FROM responses_quarantine WHERE poll_id = ? ORDER BY quarantined_at DESC'
+    );
+    $stmt->execute([$pollId]);
+    $rows = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $rows[] = [
+            'id'                 => (int) $row['id'],
+            'answer'             => $row['answer'],
+            'language'           => $row['language'],
+            'isFreeText'         => (bool) $row['is_free_text'],
+            'timestamp'          => (int) $row['timestamp'],
+            'installHashTruncated' => $row['install_hash'] ? substr($row['install_hash'], 0, 8) : null,
+            'reason'             => $row['reason'],
+            'quarantinedAt'      => (int) $row['quarantined_at'],
+        ];
+    }
+    json_out(200, ['pollId' => $pollId, 'responses' => $rows]);
+}
+
+// ---- POST /admin/quarantine/{id}/release ----
+$releaseMatch = [];
+if ($method === 'POST' && preg_match('#^/admin/quarantine/(\d+)/release$#', $path, $releaseMatch)) {
+    require_role('admin', 'editor');
+    $qid = (int) $releaseMatch[1];
+    if (release_quarantine($qid)) {
+        json_out(200, ['status' => 'ok']);
+    }
+    error_out(404, 'Quarantine entry not found');
+}
+
+// ---- POST /admin/quarantine/{id}/discard ----
+$discardMatch = [];
+if ($method === 'POST' && preg_match('#^/admin/quarantine/(\d+)/discard$#', $path, $discardMatch)) {
+    require_role('admin');
+    $qid = (int) $discardMatch[1];
+    if (discard_quarantine($qid)) {
+        json_out(200, ['status' => 'ok']);
+    }
+    error_out(404, 'Quarantine entry not found');
 }
 
 // ---- 404 ----

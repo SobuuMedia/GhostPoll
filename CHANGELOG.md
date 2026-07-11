@@ -11,6 +11,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Publishable API key hardening** — the SDK API key (`gp_…`) is now safe to ship in F-Droid,
+  wasm bundles, and public repositories. See `docs/security/publishable-api-key.md` for the
+  full threat model.
+    - **Hashed key storage** — only SHA-256 + last 4 stored; raw key never persisted.
+    - **12-hour rotation grace** — old keys remain valid (capped) after rotation so in-field
+      users aren't broken during a new build rollout.
+    - **Active-only poll visibility** — scheduled and finished polls hidden from SDK `GET /polls`.
+    - **Per-app origin allowlist** — optional per-app `allowed_origins` blocks cross-origin
+      abuse for wasm/JS consumers.
+    - **Per-key rate limits** — no IP tracking; rate limits keyed on key hash + install id.
+    - **Daily ingest quota** per app — quota-exceeded responses routed to quarantine.
+    - **Content dedup** — identical responses within 5 min collapsed.
+    - **Per-install tracking** — SDK sends a per-install UUID (salt-hashed on server, never
+      stored raw) for per-install throttle + ramp-up detection + revoke.
+    - **Quarantine** — suspicious responses land in `responses_quarantine`; admin can
+      release or discard them from the dashboard (poll card badge → quarantine screen).
+    - **Audit log** — every ingest attempt recorded with disposition; no raw key/id/IP.
+    - **Per-poll response cap** — optional `polls.max_responses`.
+    - **No IP collection** — only a salted hash of the client IP is stored for login
+      brute-force protection; the analytical path stores nothing.
 - **Write-in ("Other") poll option** — polls can now offer a free-text answer.
     - **Admin dashboard** — a per-poll "Allow write-in answer" toggle on the create-poll
       screen; results show an aggregated "Other" bar plus the list of individual typed answers.
